@@ -122,7 +122,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: ${{ vars.PROD_FRONTEND_URL || 'https://shwaas.vercel.app' }}
+      url: ${{ vars.PROD_FRONTEND_URL || 'https://shwaas-one.vercel.app' }}
     permissions:
       contents: read
       id-token: write
