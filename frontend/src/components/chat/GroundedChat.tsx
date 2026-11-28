@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { CALM_EASE } from "../../lib/motion";
 import { Send, Loader2, X } from "lucide-react";
@@ -32,6 +32,44 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const logRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const updatedGreeting = `Hi! I'm your Shwaas guide for ${cityName} (AQI ${currentAqi}). Ask me about kids playing outside, masks, or keeping home air clean.`;
+    setMessages((prev) => {
+      if (prev.length === 0) return [{ role: "assistant", content: updatedGreeting }];
+      if (
+        prev[0].role === "assistant" &&
+        prev[0].content.startsWith("Hi! I'm your Shwaas guide for ")
+      ) {
+        if (prev[0].content === updatedGreeting) return prev;
+        return [{ ...prev[0], content: updatedGreeting }, ...prev.slice(1)];
+      }
+      return prev;
+    });
+  }, [cityName, currentAqi]);
+
+  useEffect(() => {
+    if (!isOpen || !logRef.current) return;
+    logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [messages, loading, isOpen]);
+
+  useEffect(() => {
+    const updatedGreeting = `Hi! I'm your Shwaas guide for ${cityName} (AQI ${currentAqi}). Ask me about kids playing outside, masks, or keeping home air clean.`;
+    setMessages((prev) => {
+      if (prev.length === 0) return [{ role: "assistant", content: updatedGreeting }];
+      if (prev[0].role === "assistant" && prev[0].content.startsWith("Hi! I'm your Shwaas guide for ")) {
+        if (prev[0].content === updatedGreeting) return prev;
+        return [{ ...prev[0], content: updatedGreeting }, ...prev.slice(1)];
+      }
+      return prev;
+    });
+  }, [cityName, currentAqi]);
+
+  useEffect(() => {
+    if (!isOpen || !logRef.current) return;
+    logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [messages, loading, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -157,6 +195,7 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
 
             {/* Messages Stream */}
             <div
+              ref={logRef}
               role="log"
               aria-live="polite"
               className="flex-1 min-h-[180px] max-h-72 overflow-y-auto space-y-3 px-4 py-3"

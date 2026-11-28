@@ -3,6 +3,7 @@
 import asyncio
 import datetime
 import json
+import logging
 import uuid
 from typing import AsyncIterator, Dict, List, Optional
 
@@ -60,6 +61,9 @@ RULES:
 """
 
 
+logger = logging.getLogger("shwaas.gemini")
+
+
 class GeminiService:
     """Service handling Google Gemini API calls with output limits, non-blocking execution, and fallbacks."""
 
@@ -71,7 +75,8 @@ class GeminiService:
                     api_key=settings.GEMINI_API_KEY,
                     http_options=types.HttpOptions(api_version="v1beta"),
                 )
-            except Exception:
+            except Exception as exc:
+                logger.warning("Gemini client init failed (%s): %s", type(exc).__name__, exc)
                 self._client = None
 
     def _get_client(self):
@@ -81,7 +86,8 @@ class GeminiService:
                     api_key=settings.GEMINI_API_KEY,
                     http_options=types.HttpOptions(api_version="v1beta"),
                 )
-            except Exception:
+            except Exception as exc:
+                logger.warning("Gemini client lazy init failed (%s): %s", type(exc).__name__, exc)
                 self._client = None
         return self._client
 
@@ -120,12 +126,20 @@ class GeminiService:
                 )
                 plan_cache.set(cache_key, plan, settings.PLAN_CACHE_TTL_SECONDS)
                 return plan
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(
+                    "Gemini plan generation failed for %s (%s): %s",
+                    aqi_data.city_name,
+                    type(exc).__name__,
+                    exc,
+                )
+        else:
+            logger.warning(
+                "Gemini client unavailable for plan generation; using deterministic fallback."
+            )
 
-        plan = self._synthesize_local_plan(aqi_data, profile, impact_estimate, language)
-        plan_cache.set(cache_key, plan, settings.PLAN_CACHE_TTL_SECONDS)
-        return plan
+        # Do not cache deterministic fallback plans so the next request retries Gemini cleanly
+        return self._synthesize_local_plan(aqi_data, profile, impact_estimate, language)
 
     async def _call_gemini_for_plan(
         self,
@@ -511,8 +525,15 @@ Return a JSON object with:
                         safety_disclaimer_triggered=disclaimer_needed,
                         model_used=settings.GEMINI_MODEL,
                     )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(
+                    "Gemini chat failed for %s (%s): %s",
+                    req.city_name,
+                    type(exc).__name__,
+                    exc,
+                )
+        else:
+            logger.warning("Gemini client unavailable for chat; using rules fallback.")
 
         reply = self._generate_rule_based_chat_reply(query, aqi, req.language)
         return GroundedChatResponse(
@@ -555,8 +576,18 @@ Return a JSON object with:
                 if streamed_any:
                     yield f"data: {json.dumps({'chunk': '', 'done': True, 'model_used': settings.GEMINI_MODEL})}\n\n"
                     return
-            except Exception:
-                pass
+                logger.warning(
+                    "Gemini stream returned empty text for %s; using fallback.", req.city_name
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Gemini stream_grounded_chat failed for %s (%s): %s",
+                    req.city_name,
+                    type(exc).__name__,
+                    exc,
+                )
+        else:
+            logger.warning("Gemini stream unavailable for %s; using fallback.", req.city_name)
 
         fallback = await self.answer_grounded_chat(req)
         yield f"data: {json.dumps({'chunk': fallback.reply, 'done': True, 'model_used': fallback.model_used, 'safety_disclaimer_triggered': fallback.safety_disclaimer_triggered})}\n\n"
@@ -572,18 +603,68 @@ Return a JSON object with:
                 )
             return f"वर्तमान वायु गुणवत्ता सूचकांक {aqi} है। सुबह और शाम के समय खिड़कियां बंद रखें और घर के अंदर सुरक्षित रहें।"
 
-        if any(w in q for w in ["child", "kid", "outside", "play", "park", "sports"]):
+        if any(
+            w in q for w in ["asthma", "inhaler", "breathing", "wheez", "copd", "allergy", "sinus"]
+        ):
+            return (
+                f"At AQI {aqi}, anyone with asthma or breathing sensitivities should skip outdoor cycling or brisk "
+                "exertion—especially around 5 PM when evening traffic smog rises. Keep rescue medication handy, "
+                "stay indoors with windows shut, and wear a snug N95 if an outdoor trip is unavoidable. "
+                "General guidance only, not medical advice."
+            )
+
+        if any(
+            w in q
+            for w in [
+                "child",
+                "kid",
+                "year-old",
+                "outside",
+                "play",
+                "park",
+                "sports",
+                "cycling",
+                "jog",
+                "run",
+                "walk",
+                "5 pm",
+                "evening",
+            ]
+        ):
             if aqi > 200:
                 return (
-                    f"With the current AQI at {aqi} (Very Unhealthy), outdoor playtime is unsafe for children. "
+                    f"With the current AQI at {aqi} (Very Unhealthy), outdoor playtime or cycling is unsafe for children. "
                     "Encourage indoor games and keep sleeping areas well-sealed."
                 )
             if aqi > 100:
                 return (
-                    f"At current AQI {aqi}, keep kids' outdoor play short and stick to midday hours (13:00–15:30) "
-                    "when daytime warmth helps dilute ground-level haze."
+                    f"At current AQI {aqi}, skip evening outdoor exercise (5–9 PM smog buildup) and keep kids' "
+                    "outdoor activity brief during midday hours (13:00–15:30) when haze is lowest."
                 )
             return f"With current AQI at {aqi}, outdoor play is fine for healthy children. General guidance only."
+
+        if any(
+            w in q
+            for w in [
+                "draft",
+                "window",
+                "seal",
+                "indoor",
+                "smoke",
+                "apartment",
+                "flat",
+                "budget",
+                "zero",
+                "free",
+                "mop",
+                "cook",
+            ]
+        ):
+            return (
+                f"To cut indoor smoke at AQI {aqi} on a $0 budget: roll damp towels along leaky window and door gaps, "
+                "air rooms briefly only at midday (13:00–15:00), run exhaust fans or crack a kitchen window only while "
+                "cooking, and wet-mop floors instead of dry sweeping so settled dust isn't kicked back up."
+            )
 
         if any(w in q for w in ["mask", "n95", "cloth", "surgical"]):
             if aqi > 150:

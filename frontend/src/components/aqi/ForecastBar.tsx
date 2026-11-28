@@ -112,7 +112,7 @@ export function ForecastBar({ hourly, daily, scale }: ForecastBarProps) {
 
         {/* 3-Day Outlook */}
         <div className="mt-5 md:mt-6 pt-4 md:pt-5 border-t border-[var(--border-color)]">
-          <h4 className="text-sm font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2 mb-3">
+          <h4 className="text-base font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-2 mb-3">
             <Calendar
               className="w-4 h-4 text-[var(--brand-blue-600)] dark:text-[var(--brand-sky-400)]"
               aria-hidden="true"

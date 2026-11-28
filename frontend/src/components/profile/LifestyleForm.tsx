@@ -97,14 +97,39 @@ const QUICK_PERSONAS: { label: string; patch: Partial<LifestyleProfile> }[] = [
   },
 ];
 
+function findMatchingPreset(p: LifestyleProfile): string {
+  const match = QUICK_PERSONAS.find(({ patch }) => {
+    const sameList = (a: string[], b?: string[]) =>
+      !b || (a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i]));
+    return (
+      sameList(p.household_members, patch.household_members) &&
+      sameList(p.health_sensitivities, patch.health_sensitivities) &&
+      p.commute_mode === patch.commute_mode &&
+      p.daily_commute_km === patch.daily_commute_km &&
+      p.home_type === patch.home_type &&
+      p.ventilation === patch.ventilation &&
+      p.cooking_fuel === patch.cooking_fuel &&
+      p.budget_tier === patch.budget_tier
+    );
+  });
+  return match?.label ?? "";
+}
+
 export function LifestyleForm({ initialProfile, onProfileSubmit, loading }: LifestyleFormProps) {
   const { t } = useI18n();
   const [profile, setProfile] = useState<LifestyleProfile>(initialProfile);
-  const [activePersona, setActivePersona] = useState<string>("Family with Kids");
+  const [activePersona, setActivePersona] = useState<string>(() =>
+    findMatchingPreset(initialProfile)
+  );
   const [mobileCustomizeOpen, setMobileCustomizeOpen] = useState(false);
 
   const applyPersona = (label: string, patch: Partial<LifestyleProfile>) => {
-    const next = { ...profile, ...patch };
+    const next: LifestyleProfile = {
+      ...profile,
+      ...patch,
+      household_members: [...(patch.household_members ?? profile.household_members)],
+      health_sensitivities: [...(patch.health_sensitivities ?? ["none"])],
+    };
     setActivePersona(label);
     setProfile(next);
     onProfileSubmit(next);
