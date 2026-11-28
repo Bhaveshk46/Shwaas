@@ -58,7 +58,10 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
     const updatedGreeting = `Hi! I'm your Shwaas guide for ${cityName} (AQI ${currentAqi}). Ask me about kids playing outside, masks, or keeping home air clean.`;
     setMessages((prev) => {
       if (prev.length === 0) return [{ role: "assistant", content: updatedGreeting }];
-      if (prev[0].role === "assistant" && prev[0].content.startsWith("Hi! I'm your Shwaas guide for ")) {
+      if (
+        prev[0].role === "assistant" &&
+        prev[0].content.startsWith("Hi! I'm your Shwaas guide for ")
+      ) {
         if (prev[0].content === updatedGreeting) return prev;
         return [{ ...prev[0], content: updatedGreeting }, ...prev.slice(1)];
       }
