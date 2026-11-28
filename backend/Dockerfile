@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Multi-stage minimal, non-root, read-only compatible FastAPI image
-FROM python:3.12.8-slim AS builder
+FROM python:3.15.1-slim AS builder
 
 WORKDIR /build
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -14,7 +14,7 @@ RUN grep -vE '^(pytest|ruff|mypy|pip-audit)' requirements.txt > requirements-pro
     /opt/venv/bin/pip install --upgrade pip "setuptools>=78.1.1" && \
     /opt/venv/bin/pip install -r requirements-prod.txt
 
-FROM python:3.12.8-slim AS runtime
+FROM python:3.15.1-slim AS runtime
 
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
