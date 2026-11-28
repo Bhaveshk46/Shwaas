@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { MotionConfig, AnimatePresence, motion } from "motion/react";
-import { Wind, Home, ClipboardList, Users, ArrowRight } from "lucide-react";
+import { Wind, Home, ClipboardList, Users, ArrowRight, Loader2 } from "lucide-react";
 import { Header, DashboardTab } from "../components/common/Header";
 import { DisclaimerAlert } from "../components/common/DisclaimerAlert";
 import { AqiCard, FrequentCityEntry } from "../components/aqi/AqiCard";
@@ -44,6 +44,7 @@ export default function HomePage() {
     longitude,
     cityName,
     country,
+    error: geoError,
     loading: geoLoading,
     permissionDenied,
     requestLocation,
@@ -392,15 +393,27 @@ export default function HomePage() {
                 >
                   {loadingAqi && !aqiData && (
                     <div
+                      role="status"
+                      aria-live="polite"
                       aria-busy="true"
                       aria-label="Loading live air quality snapshot"
-                      className="glass-card rounded-2xl p-6 animate-pulse space-y-4"
+                      className="glass-card rounded-2xl p-6 space-y-5"
                     >
-                      <div className="h-6 w-48 rounded bg-[var(--border-color)]" />
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
-                        <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
-                        <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                      <div className="flex items-center gap-3 text-sm font-semibold text-[var(--brand-link)] dark:text-[var(--brand-sky-300)]">
+                        <Loader2 className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
+                        <span>
+                          {geoLoading
+                            ? "Detecting your approximate location..."
+                            : "Loading live air quality & forecast..."}
+                        </span>
+                      </div>
+                      <div className="animate-pulse space-y-4">
+                        <div className="h-6 w-48 rounded bg-[var(--border-color)]" />
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                          <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                          <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                          <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                        </div>
                       </div>
                     </div>
                   )}
@@ -432,6 +445,8 @@ export default function HomePage() {
                         frequentCities={frequentCities}
                         onLocateMe={handleLocateMe}
                         loading={loadingAqi || geoLoading}
+                        locating={geoLoading}
+                        geoError={geoError}
                         permissionDenied={permissionDenied}
                       />
                       <ForecastBar
@@ -502,11 +517,17 @@ export default function HomePage() {
                       aria-live="polite"
                       aria-busy="true"
                       aria-label="Preparing your personalized clean air plan"
-                      className="glass-card rounded-2xl p-6 animate-pulse space-y-4"
+                      className="glass-card rounded-2xl p-6 space-y-4"
                     >
-                      <div className="h-6 w-64 rounded bg-[var(--border-color)]" />
-                      <div className="h-32 rounded-xl bg-[var(--bg-surface-subtle)]" />
-                      <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                      <div className="flex items-center gap-3 text-sm font-semibold text-[var(--brand-link)] dark:text-[var(--brand-sky-300)]">
+                        <Loader2 className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
+                        <span>Tailoring your clean air routines, home hacks &amp; swaps...</span>
+                      </div>
+                      <div className="animate-pulse space-y-4">
+                        <div className="h-6 w-64 rounded bg-[var(--border-color)]" />
+                        <div className="h-32 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                        <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                      </div>
                     </div>
                   )}
                   {!loadingPlan && plan && <RoutineTimeline plan={plan} />}

@@ -60,37 +60,109 @@ export function useGeolocation() {
     });
   }, []);
 
+  const fallbackApproxByIp = useCallback(async () => {
+    try {
+      const res = await fetch("https://get.geojs.io/v1/ip/geo.json");
+      if (!res.ok) return false;
+      const data = (await res.json()) as {
+        latitude?: string;
+        longitude?: string;
+        city?: string;
+        country?: string;
+      };
+      const lat = Number(data.latitude);
+      const lon = Number(data.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+
+      const nextLoc = {
+        latitude: lat,
+        longitude: lon,
+        cityName: data.city?.trim() || `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
+        country: data.country?.trim() || "Detected Area",
+      };
+      try {
+        localStorage.setItem(LAST_LOC_KEY, JSON.stringify(nextLoc));
+      } catch {
+        // Ignore storage errors
+      }
+      setState({
+        ...nextLoc,
+        error: null,
+        loading: false,
+        permissionDenied: false,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const requestLocation = useCallback(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setState((prev) => ({
         ...prev,
-        error: "Geolocation is not supported by your browser.",
-        permissionDenied: true,
+        loading: true,
+        error: null,
+        permissionDenied: false,
       }));
+      fallbackApproxByIp().then((ok) => {
+        if (!ok) {
+          setState((prev) => ({
+            ...prev,
+            loading: false,
+            error: "Location services unavailable. Search or pick your city below.",
+            permissionDenied: false,
+          }));
+        }
+      });
       return;
     }
 
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+    setState((prev) => ({ ...prev, loading: true, error: null, permissionDenied: false }));
+
+    const handleFinalFailure = async (err: GeolocationPositionError) => {
+      if (err.code === 1) {
+        setState((prev) => ({
+          ...prev,
+          loading: false,
+          error: "Location permission denied. Search and pick your city manually.",
+          permissionDenied: true,
+        }));
+        return;
+      }
+
+      const ok = await fallbackApproxByIp();
+      if (!ok) {
+        setState((prev) => ({
+          ...prev,
+          loading: false,
+          error:
+            "Could not detect your approximate location right now. Pick or search a city below.",
+          permissionDenied: false,
+        }));
+      }
+    };
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
         resolveCoords(position.coords.latitude, position.coords.longitude);
       },
       (err) => {
-        let msg = "Could not retrieve your location.";
-        if (err.code === err.PERMISSION_DENIED) {
-          msg = "Location permission denied. Search and pick your city manually.";
+        if (err.code === 1) {
+          handleFinalFailure(err);
+          return;
         }
-        setState((prev) => ({
-          ...prev,
-          loading: false,
-          error: msg,
-          permissionDenied: true,
-        }));
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
+          (retryErr) => {
+            handleFinalFailure(retryErr);
+          },
+          { timeout: 12000, enableHighAccuracy: false, maximumAge: Infinity }
+        );
       },
-      { timeout: 10000, enableHighAccuracy: true, maximumAge: 60000 }
+      { timeout: 10000, enableHighAccuracy: false, maximumAge: 300000 }
     );
-  }, [resolveCoords]);
+  }, [resolveCoords, fallbackApproxByIp]);
 
   const setManualLocation = useCallback((lat: number, lon: number, name: string, country = "") => {
     const nextLoc = {

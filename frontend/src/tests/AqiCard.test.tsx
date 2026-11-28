@@ -339,4 +339,26 @@ describe("AqiCard Component", () => {
     fireEvent.click(screen.getByRole("button", { name: "US AQI" }));
     expect(screen.getByText("185")).toBeInTheDocument();
   });
+
+  it("renders visible locating/loading indicator and distinguishes coarse signal errors from denial", () => {
+    render(
+      <I18nProvider>
+        <AqiCard
+          aqiData={mockAqiData}
+          onSearchCity={vi.fn()}
+          onLocateMe={vi.fn()}
+          loading={true}
+          locating={true}
+          geoError="Could not detect your approximate location right now."
+          permissionDenied={false}
+        />
+      </I18nProvider>
+    );
+
+    expect(screen.getByText(/Detecting your approximate location/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Could not detect your approximate location right now/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Location access is off/i)).not.toBeInTheDocument();
+  });
 });

@@ -21,6 +21,7 @@ import {
   DoorClosed,
   ChevronDown,
   ChevronUp,
+  Loader2,
 } from "lucide-react";
 import { AirQualitySnapshot, US_AQICategory } from "../../types";
 import { useI18n } from "../../hooks/useI18n";
@@ -46,6 +47,8 @@ interface AqiCardProps {
   frequentCities?: FrequentCityEntry[];
   onLocateMe: () => void;
   loading: boolean;
+  locating?: boolean;
+  geoError?: string | null;
   permissionDenied: boolean;
 }
 
@@ -140,6 +143,8 @@ export function AqiCard({
   frequentCities = [],
   onLocateMe,
   loading,
+  locating = false,
+  geoError = null,
   permissionDenied,
 }: AqiCardProps) {
   const { t } = useI18n();
@@ -250,8 +255,23 @@ export function AqiCard({
       id="live-aqi-section"
       {...calmSectionTransition}
       aria-labelledby="live-aqi-heading"
-      className="glass-card rounded-2xl p-4 sm:p-6 transition-colors"
+      aria-busy={loading}
+      className="relative overflow-hidden glass-card rounded-2xl p-4 sm:p-6 transition-colors"
     >
+      {loading && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-3 rounded-xl bg-[var(--brand-sky-100)]/90 dark:bg-[#0b274d]/90 border border-[var(--brand-sky-300)]/40 px-3 py-2 flex items-center gap-2.5 text-xs font-semibold text-[var(--brand-link)] dark:text-[var(--brand-sky-300)]"
+        >
+          <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+          <span>
+            {locating
+              ? "Detecting your approximate location..."
+              : "Updating live air quality data..."}
+          </span>
+        </div>
+      )}
       {/* Top Location Bar & Mobile Search Toggle */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 mb-3 md:mb-4">
         <div className="flex items-start justify-between gap-2 w-full">
@@ -290,21 +310,37 @@ export function AqiCard({
             </p>
           </div>
 
-          {/* Mobile-only compact Change City dropdown button */}
-          <button
-            type="button"
-            onClick={() => setMobileSearchOpen((prev) => !prev)}
-            aria-expanded={mobileSearchOpen}
-            className="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg glass-subtile border border-[var(--border-color)] text-xs font-semibold text-[var(--brand-link)] shrink-0"
-          >
-            <Search className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>City</span>
-            {mobileSearchOpen ? (
-              <ChevronUp className="w-3.5 h-3.5" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" />
-            )}
-          </button>
+          {/* Mobile-only compact Locate + Change City controls */}
+          <div className="md:hidden flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onLocateMe}
+              disabled={loading}
+              aria-label="Use current location"
+              className="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg glass-subtile border border-[var(--border-color)] text-xs font-semibold text-[var(--brand-link)] dark:text-[var(--brand-sky-300)]"
+            >
+              {locating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{locating ? "Locating..." : "Locate"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((prev) => !prev)}
+              aria-expanded={mobileSearchOpen}
+              className="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg glass-subtile border border-[var(--border-color)] text-xs font-semibold text-[var(--brand-link)]"
+            >
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>City</span>
+              {mobileSearchOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
         </div>
 
         {/* City Search & Geolocation Controls (always visible on md+, toggled on mobile) */}
@@ -395,25 +431,42 @@ export function AqiCard({
           <button
             type="submit"
             disabled={loading}
-            className="px-4 py-2 rounded-lg bg-[var(--brand-blue-600)] hover:bg-[var(--brand-navy-700)] text-white text-sm font-semibold focus:outline-none transition-colors"
+            className="px-4 py-2 rounded-lg bg-[var(--brand-blue-600)] hover:bg-[var(--brand-navy-700)] text-white text-sm font-semibold inline-flex items-center gap-1.5 focus:outline-none transition-colors disabled:opacity-75"
           >
-            {loading ? "..." : "Go"}
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                <span>Loading...</span>
+              </>
+            ) : (
+              "Go"
+            )}
           </button>
 
           <button
             type="button"
             onClick={onLocateMe}
+            disabled={loading}
             title="Detect real location"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-color)] hover:bg-white/60 dark:hover:bg-white/15 text-xs font-semibold text-[var(--text-primary)] focus:outline-none transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-color)] hover:bg-white/60 dark:hover:bg-white/15 text-xs font-semibold text-[var(--text-primary)] focus:outline-none transition-colors disabled:opacity-75"
             aria-label="Detect Location"
           >
-            <Crosshair
-              className={`w-4 h-4 text-[var(--brand-blue-600)] dark:text-[var(--brand-sky-400)] ${
-                loading ? "animate-pulse" : ""
-              }`}
-              aria-hidden="true"
-            />
-            <span className="hidden sm:inline">Detect Location</span>
+            {locating ? (
+              <Loader2
+                className="w-4 h-4 animate-spin text-[var(--brand-blue-600)] dark:text-[var(--brand-sky-400)]"
+                aria-hidden="true"
+              />
+            ) : (
+              <Crosshair
+                className={`w-4 h-4 text-[var(--brand-blue-600)] dark:text-[var(--brand-sky-400)] ${
+                  loading ? "animate-pulse" : ""
+                }`}
+                aria-hidden="true"
+              />
+            )}
+            <span className="hidden sm:inline">
+              {locating ? "Detecting..." : "Detect Location"}
+            </span>
           </button>
         </form>
       </div>
@@ -467,6 +520,15 @@ export function AqiCard({
           className="mb-4 p-3 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs dark:bg-amber-950/40 dark:text-amber-200"
         >
           {t("gps_denied")}
+        </div>
+      )}
+
+      {!permissionDenied && geoError && (
+        <div
+          role="status"
+          className="mb-4 p-3 rounded-lg bg-sky-50 text-sky-900 border border-sky-200 text-xs dark:bg-sky-950/40 dark:text-sky-200"
+        >
+          {geoError}
         </div>
       )}
 
