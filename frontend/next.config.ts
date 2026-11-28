@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // Use standalone output for Docker/self-hosting; use native Next.js build output on Vercel
+  output: process.env.VERCEL ? undefined : "standalone",
   images: {
     unoptimized: true,
   },
