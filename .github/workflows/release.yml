@@ -1,47 +1,57 @@
-# Automated Semantic Versioning, Changelog & GitHub Releases with SBOM Attachment
+# Tag-Driven & Manual GitHub Releases with CycloneDX SBOM Attachment
 #
-# Permissions model (least privilege):
-# - `contents: write` and `pull-requests: write` ONLY for release-please to maintain CHANGELOG.md,
-#   release PRs, tags, and upload CycloneDX SBOM assets to the GitHub Release.
+# Runs only when pushing a version tag (e.g., v1.0.1) or manually via workflow_dispatch,
+# avoiding automated Release PRs for solo main-branch workflows.
 name: Release
 
 on:
   push:
-    branches: [main]
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag name (e.g., v1.0.1)"
+        required: true
+        type: string
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
-  release-please:
-    name: Release Please & Attach SBOM
+  release:
+    name: Create GitHub Release & Attach SBOM
     runs-on: ubuntu-latest
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@a02a34c4d625f9be7cb89156071d8567266a2445 # v4.2.0
-        id: release
-        with:
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
-
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        if: steps.release.outputs.release_created == 'true'
+
+      - name: Determine release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Generate CycloneDX SBOM for release
-        if: steps.release.outputs.release_created == 'true'
         uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.18.0
         with:
           path: .
           format: cyclonedx-json
-          output-file: shwaas-${{ steps.release.outputs.tag_name }}-sbom.cdx.json
+          output-file: shwaas-${{ steps.meta.outputs.tag }}-sbom.cdx.json
 
-      - name: Attach SBOM to GitHub Release
-        if: steps.release.outputs.release_created == 'true'
+      - name: Create or update GitHub Release with SBOM
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          gh release upload "${{ steps.release.outputs.tag_name }}" \
-            "shwaas-${{ steps.release.outputs.tag_name }}-sbom.cdx.json" --clobber
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "shwaas-${TAG}-sbom.cdx.json" --clobber
+          else
+            gh release create "${TAG}" "shwaas-${TAG}-sbom.cdx.json" \
+              --title "Shwaas ${TAG}" \
+              --generate-notes
+          fi
