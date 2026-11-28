@@ -100,7 +100,7 @@ LLMs should never hallucinate health impact numbers or carbon savings. Every qua
 ## 5. Quality, Security & Accessibility Highlights
 
 - **Security**: CSP, `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, CORS allowlist, `X-Forwarded-For`-aware rate limiting, `<user_input>` prompt-injection defenses, magic-byte media upload verification, and `0` high/critical vulnerabilities in `npm audit` and `pip-audit`.
-- **Efficiency**: TTL caches for AQI (`15 min`), plans (`30 min`), and geocoding (`1–24 h`), persistent `httpx.AsyncClient` connection pooling, `asyncio.to_thread` non-blocking Gemini SDK calls + SSE streaming, self-hosted `@fontsource` fonts, and `next/dynamic` code splitting (`181 kB` First Load JS on `/`).
+- **Efficiency**: TTL caches for AQI (`15 min`), plans (`30 min`), and geocoding (`1–24 h`), persistent `httpx.AsyncClient` connection pooling, `asyncio.to_thread` non-blocking Gemini SDK calls + SSE streaming, self-hosted `@fontsource` fonts, `290×100` WebP brand assets, and `next/dynamic` code splitting (`179 kB` First Load JS on `/`).
 - **Accessibility (WCAG 2.2 AA)**: Skip link, semantic landmarks and `role="group"` fieldsets, modal keyboard focus trap with return-focus restoration, `>=44px` touch targets, `aria-live="polite"` status updates, non-color status badges/labels, `prefers-reduced-motion`, dark mode, and `0` serious/critical `@axe-core/playwright` violations across all tabs.
 
 ---
@@ -143,5 +143,10 @@ Push commits to `main` are validated by GitHub Actions workflows in `.github/wor
 - **Shwaas CI (`ci.yml`)**: Frontend lint/format/typecheck/Vitest/Next build/bundle budget, Backend Ruff/`mypy`/SQLite schema integrity/`pytest` (with Gemini mocked), Playwright + `@axe-core/playwright`, and Lighthouse CI budgets.
 - **Shwaas Security (`security.yml`)**: `npm audit`, `pip-audit`, Gitleaks secret scan, CodeQL (`javascript-typescript` & `python`), and Trivy filesystem & container image scans + CycloneDX SBOMs.
 - **Deploy & Monitor (`deploy.yml`, `synthetic-monitor.yml`, `release.yml`)**: GHCR container builds, Render/Vercel deploy & readiness verification with automatic rollback when configured, synthetic uptime probes, and tag-triggered releases with SBOM attachment.
+
+### Cloud Hosting Notes (Vercel + Render)
+- **Frontend (Vercel)**: Set `NEXT_PUBLIC_BACKEND_URL` to the deployed Render API URL (no trailing slash) and redeploy so the client bundle points to production.
+- **Backend (Render)**: Set `CORS_ALLOWED_ORIGINS` (e.g. `["https://shwaas-one.vercel.app"]`), `ENVIRONMENT=production`, `DEBUG=false`, `GEMINI_API_KEY`, and optionally `WAQI_API_TOKEN`.
+- **Render Free-Tier Cold Start**: Render free-tier web services spin down after `15 minutes` of inactivity (`~30–50 s` cold start on the first request). Warm the backend via `GET /api/health` before live demos or enable the `15-minute` `synthetic-monitor.yml` probe (`PROD_BACKEND_URL`).
 
 Full pipeline gate details and future database scaling notes are in [docs/CICD.md](docs/CICD.md).
