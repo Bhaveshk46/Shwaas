@@ -555,7 +555,7 @@ export default function HomePage() {
           <nav
             aria-label="Mobile sections"
             role="tablist"
-            className="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-card border-t border-[var(--border-color)] grid grid-cols-4 gap-1 px-2 py-1.5"
+            className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/92 dark:bg-[#07152e]/95 backdrop-blur-2xl border-t border-[var(--border-color)] shadow-lg grid grid-cols-4 gap-1 px-2 py-1.5"
           >
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;

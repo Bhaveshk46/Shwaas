@@ -38,7 +38,7 @@ export function Header({
     "/avatars/cartoon-1.svg";
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[var(--border-color)] bg-[var(--bg-surface)] backdrop-blur-xl transition-colors">
+    <header className="sticky top-0 z-40 w-full border-b border-[var(--border-color)] bg-white/90 md:bg-[var(--bg-surface)] dark:bg-[#07152e]/92 md:dark:bg-[var(--bg-surface)] backdrop-blur-xl transition-colors">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand Logo (transparent in both light & dark modes) */}
         <div className="flex items-center gap-2 shrink-0">
