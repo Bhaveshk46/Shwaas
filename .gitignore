@@ -65,6 +65,8 @@ desktop.ini
 # Local AI / Impeccable tooling & runtime cache (not part of app deployment)
 .impeccable/
 .impeccable.md
+DESIGN.md
+PRODUCT.md
 .github/agents/impeccable*
 .github/hooks/impeccable.json
 .github/skills/impeccable/
