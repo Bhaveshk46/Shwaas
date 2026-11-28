@@ -381,7 +381,7 @@ export default function HomePage() {
             )}
 
             {/* Tab Panels */}
-            <AnimatePresence mode="wait">
+            <AnimatePresence mode="wait" initial={false}>
               {activeTab === "air" && (
                 <motion.div
                   key="tab-air"
