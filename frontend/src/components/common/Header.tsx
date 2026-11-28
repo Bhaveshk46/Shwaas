@@ -51,11 +51,11 @@ export function Header({
             <Image
               src={
                 darkMode
-                  ? "/Shwaas_Clean_Air_Urban_Logo_dark.png"
-                  : "/Shwaas_Clean_Air_Urban_Logo.png"
+                  ? "/Shwaas_Clean_Air_Urban_Logo_dark.webp"
+                  : "/Shwaas_Clean_Air_Urban_Logo.webp"
               }
               alt="Shwaas – clean air for urban families"
-              width={160}
+              width={145}
               height={50}
               priority
               className="h-8 md:h-10 w-auto object-contain"

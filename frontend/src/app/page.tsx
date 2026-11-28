@@ -8,7 +8,6 @@ import { Header, DashboardTab } from "../components/common/Header";
 import { DisclaimerAlert } from "../components/common/DisclaimerAlert";
 import { AqiCard, FrequentCityEntry } from "../components/aqi/AqiCard";
 import { ForecastBar } from "../components/aqi/ForecastBar";
-import { GroundedChat } from "../components/chat/GroundedChat";
 import { NeighborAuthProvider } from "../hooks/useNeighborAuth";
 import { useGeolocation } from "../hooks/useGeolocation";
 import { useI18n } from "../hooks/useI18n";
@@ -30,6 +29,10 @@ const PledgeTracker = dynamic(
 );
 const NeighborAccountModal = dynamic(
   () => import("../components/community/NeighborAccountModal").then((m) => m.NeighborAccountModal),
+  { ssr: false }
+);
+const GroundedChat = dynamic(
+  () => import("../components/chat/GroundedChat").then((m) => m.GroundedChat),
   { ssr: false }
 );
 

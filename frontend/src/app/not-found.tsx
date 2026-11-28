@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <main className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)] px-4 text-center">
       <Image
-        src="/Shwaas_Clean_Air_Urban_Logo.png"
+        src="/Shwaas_Clean_Air_Urban_Logo.webp"
         alt="Shwaas – clean air for urban families"
         width={180}
         height={56}
@@ -13,7 +13,7 @@ export default function NotFound() {
         className="h-12 w-auto object-contain mb-6 dark:hidden"
       />
       <Image
-        src="/Shwaas_Clean_Air_Urban_Logo_dark.png"
+        src="/Shwaas_Clean_Air_Urban_Logo_dark.webp"
         alt="Shwaas – clean air for urban families"
         width={180}
         height={56}
