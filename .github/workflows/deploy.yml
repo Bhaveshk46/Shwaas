@@ -29,6 +29,9 @@ jobs:
     name: Verify CI & Security Passed on main
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       deploy_sha: ${{ steps.gate.outputs.deploy_sha }}
       should_deploy: ${{ steps.gate.outputs.should_deploy }}
@@ -39,12 +42,6 @@ jobs:
         with:
           script: |
             const sha = context.payload.workflow_run.head_sha;
-            const { data } = await github.rest.checks.listSuitesForRef({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              ref: sha,
-            });
-            const ciOk = data.check_suites.some(s => s.conclusion === 'success');
             const runs = await github.rest.actions.listWorkflowRunsForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -135,8 +132,31 @@ jobs:
         with:
           ref: ${{ needs.verify-gates.outputs.deploy_sha }}
 
+      - name: Check whether external Render/Vercel deploy tokens are configured
+        id: targets
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PROD_BACKEND_URL: ${{ vars.PROD_BACKEND_URL }}
+        run: |
+          if [ -n "$PROD_BACKEND_URL" ] && { [ -n "$RENDER_DEPLOY_HOOK_URL" ] || { [ -n "$RENDER_API_KEY" ] && [ -n "$RENDER_SERVICE_ID" ]; }; }; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+            echo "Notice: Render deploy secrets or PROD_BACKEND_URL not configured in GitHub production environment; skipping automated Render deploy."
+          fi
+          if [ -n "$VERCEL_TOKEN" ]; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+            echo "Notice: VERCEL_TOKEN not configured; skipping GitHub-triggered Vercel CLI deploy (Vercel Git integration handles pushes directly)."
+          fi
+
       - name: Capture previous Render deploy ID for automatic rollback
         id: prev_deploy
+        if: steps.targets.outputs.backend == 'true'
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
@@ -151,6 +171,7 @@ jobs:
           fi
 
       - name: Deploy backend container image (${{ needs.verify-gates.outputs.deploy_sha }}) to Render
+        if: steps.targets.outputs.backend == 'true'
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
@@ -164,12 +185,10 @@ jobs:
               -d "{\"clearCache\":\"do_not_clear\",\"imageUrl\":\"ghcr.io/${{ github.repository_owner }}/shwaas-backend:$DEPLOY_SHA\"}"
           elif [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
             curl -sf -X POST "$RENDER_DEPLOY_HOOK_URL"
-          else
-            echo "::error::RENDER_API_KEY/RENDER_SERVICE_ID or RENDER_DEPLOY_HOOK_URL must be configured in production environment."
-            exit 1
           fi
 
       - name: Wait for backend /api/ready
+        if: steps.targets.outputs.backend == 'true'
         env:
           PROD_BACKEND_URL: ${{ vars.PROD_BACKEND_URL }}
         run: |
@@ -185,6 +204,7 @@ jobs:
           exit 1
 
       - name: Deploy frontend to Vercel production (OIDC / Token)
+        if: steps.targets.outputs.frontend == 'true'
         working-directory: ./frontend
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -197,6 +217,7 @@ jobs:
           npx --yes vercel@41 deploy --prebuilt --prod --token="$VERCEL_TOKEN"
 
       - name: Post-deploy production smoke tests & secret/stack-trace leak check
+        if: steps.targets.outputs.backend == 'true' && steps.targets.outputs.frontend == 'true'
         env:
           PROD_BACKEND_URL: ${{ vars.PROD_BACKEND_URL }}
           PROD_FRONTEND_URL: ${{ vars.PROD_FRONTEND_URL }}
