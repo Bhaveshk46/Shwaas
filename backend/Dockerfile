@@ -34,7 +34,7 @@ RUN apt-get update && \
     chown -R appuser:appgroup /app/data
 
 COPY --from=builder /opt/venv /opt/venv
-RUN rm -rf /opt/venv/lib/python3.12/site-packages/setuptools*
+RUN find / -iname "*setuptools*" -exec rm -rf {} + 2>/dev/null || true
 COPY --chown=appuser:appgroup app ./app
 
 USER appuser

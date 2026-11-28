@@ -3,6 +3,8 @@
 
 @layer base {
   :root {
+    --font-sans: "DM Sans";
+    --font-display: "Bricolage Grotesque";
     /* Exact Brand Tokens & Shades Extracted from Shwaas Transparent Logo */
     --brand-navy-950: #000e26;
     --brand-navy-900: #00153c; /* Wordmark Deep Navy */
