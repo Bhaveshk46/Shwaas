@@ -54,3 +54,40 @@ export function getIndiaNaqiCategory(naqi: number): India_NAQICategory {
 export function getScaleLabel(scale: AqiScale): string {
   return scale === "india" ? "India NAQI (CPCB)" : "US EPA AQI";
 }
+
+const US_METER_BANDS: readonly (readonly [number, number])[] = [
+  [0, 50],
+  [50, 100],
+  [100, 150],
+  [150, 200],
+  [200, 300],
+  [300, 500],
+];
+
+const INDIA_METER_BANDS: readonly (readonly [number, number])[] = [
+  [0, 50],
+  [50, 100],
+  [100, 200],
+  [200, 300],
+  [300, 400],
+  [400, 500],
+];
+
+/**
+ * Maps an AQI/NAQI value onto the 6 equal-width color segments of the visual gauge
+ * so the indicator dot always lands inside the color band matching its category.
+ */
+export function getMeterPercent(value: number, scale: AqiScale): number {
+  const bands = scale === "india" ? INDIA_METER_BANDS : US_METER_BANDS;
+  const segWidth = 100 / bands.length;
+  const clamped = Math.max(0, value);
+  for (let i = 0; i < bands.length; i++) {
+    const [low, high] = bands[i];
+    if (clamped <= high || i === bands.length - 1) {
+      const ratio = Math.min(Math.max((clamped - low) / (high - low), 0), 1);
+      const pct = i * segWidth + ratio * segWidth;
+      return Math.min(Math.max(pct, 2), 98);
+    }
+  }
+  return 98;
+}

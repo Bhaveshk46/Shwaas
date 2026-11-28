@@ -23,9 +23,14 @@ import {
   ChevronUp,
   Loader2,
 } from "lucide-react";
-import { AirQualitySnapshot, US_AQICategory } from "../../types";
+import { AirQualitySnapshot } from "../../types";
 import { useI18n } from "../../hooks/useI18n";
 import { useAqiScale } from "../../hooks/useAqiScale";
+import {
+  computeIndiaNaqiFromParticulates,
+  getIndiaNaqiCategory,
+  getMeterPercent,
+} from "../../lib/aqi-scale";
 
 export interface FrequentCityEntry {
   name: string;
@@ -53,48 +58,59 @@ interface AqiCardProps {
   permissionDenied: boolean;
 }
 
-function getCategoryIcon(cat: US_AQICategory) {
+function getCategoryIcon(cat: string) {
   switch (cat) {
     case "Good":
       return (
         <Smile className="w-5 h-5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
       );
     case "Moderate":
+    case "Satisfactory":
       return (
         <AlertTriangle className="w-5 h-5 text-amber-700 dark:text-amber-400" aria-hidden="true" />
       );
     case "Unhealthy for Sensitive Groups":
+    case "Moderately Polluted":
       return (
         <ShieldAlert className="w-5 h-5 text-orange-700 dark:text-orange-400" aria-hidden="true" />
       );
     case "Unhealthy":
+    case "Poor":
+    case "Poor":
       return (
         <AlertTriangle className="w-5 h-5 text-red-700 dark:text-red-400" aria-hidden="true" />
       );
     case "Very Unhealthy":
+    case "Very Poor":
       return (
         <Biohazard className="w-5 h-5 text-purple-700 dark:text-purple-400" aria-hidden="true" />
       );
     case "Hazardous":
+    case "Severe":
       return <Siren className="w-5 h-5 text-rose-800 dark:text-rose-400" aria-hidden="true" />;
     default:
       return <AlertTriangle className="w-5 h-5" aria-hidden="true" />;
   }
 }
 
-function getCategoryAccent(cat: US_AQICategory) {
+function getCategoryAccent(cat: string) {
   switch (cat) {
     case "Good":
       return "bg-emerald-600";
     case "Moderate":
+    case "Satisfactory":
       return "bg-amber-500";
     case "Unhealthy for Sensitive Groups":
+    case "Moderately Polluted":
       return "bg-orange-600";
     case "Unhealthy":
+    case "Poor":
       return "bg-red-600";
     case "Very Unhealthy":
+    case "Very Poor":
       return "bg-purple-600";
     case "Hazardous":
+    case "Severe":
       return "bg-rose-800";
     default:
       return "bg-slate-500";
@@ -247,9 +263,16 @@ export function AqiCard({
     }
   };
 
-  const dotColor = getCategoryAccent(aqiData.category);
+  const isIndiaScale = scale === "india";
+  const activeScore = isIndiaScale
+    ? (aqiData.india_naqi ?? computeIndiaNaqiFromParticulates(aqiData.pm25, aqiData.pm10))
+    : aqiData.current_aqi;
+  const activeCategory: string = isIndiaScale
+    ? (aqiData.india_naqi_category ?? getIndiaNaqiCategory(activeScore))
+    : aqiData.category;
+  const dotColor = getCategoryAccent(activeCategory);
   const quick = getQuickEverydayGuidance(aqiData.current_aqi);
-  const meterPercent = Math.min(Math.max((aqiData.current_aqi / 400) * 100, 3), 98);
+  const meterPercent = getMeterPercent(activeScore, scale);
   const whoRatio = Math.max(Math.round((aqiData.pm25 / 15) * 10) / 10, 0.1);
 
   return (
@@ -555,8 +578,8 @@ export function AqiCard({
                 className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotColor}`}
                 aria-hidden="true"
               />
-              {getCategoryIcon(aqiData.category)}
-              <span>{aqiData.category}</span>
+              {getCategoryIcon(activeCategory)}
+              <span>{activeCategory}</span>
             </div>
           </div>
 
@@ -575,14 +598,15 @@ export function AqiCard({
             </div>
             <div className="relative h-3" aria-hidden="true">
               <div
+                data-testid="aqi-meter-dot"
                 className="absolute top-0.5 w-3 h-3 rounded-full bg-[var(--text-primary)] border-2 border-[var(--bg-surface)] -translate-x-1/2 transition-all duration-300"
                 style={{ left: `${meterPercent}%` }}
               />
             </div>
             <div className="flex justify-between text-xs text-[var(--text-muted)] font-medium">
-              <span>0 Clean</span>
-              <span>150 Unhealthy</span>
-              <span>300+ Severe</span>
+              <span>{isIndiaScale ? "0 Good" : "0 Clean"}</span>
+              <span>{isIndiaScale ? "200 Poor" : "150 Unhealthy"}</span>
+              <span>{isIndiaScale ? "400+ Severe" : "300+ Severe"}</span>
             </div>
           </div>
         </div>
