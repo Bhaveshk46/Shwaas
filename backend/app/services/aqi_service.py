@@ -8,6 +8,7 @@ Geocoding / reverse-geocoding: Open-Meteo + OSM Nominatim + BigDataCloud (with T
 
 import datetime
 import logging
+import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import httpx
@@ -89,6 +90,21 @@ def pm10_to_india_naqi(pm10: float) -> int:
 def calculate_india_naqi(pm25: float, pm10: float) -> int:
     """Computes official CPCB India NAQI as max(PM2.5 sub-index, PM10 sub-index)."""
     return max(pm25_to_india_naqi(pm25), pm10_to_india_naqi(pm10))
+
+
+MAX_WAQI_STATION_DISTANCE_KM = 75.0
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Computes great-circle distance in kilometers between two lat/lon pairs."""
+    r_km = 6371.0
+    d_lat = math.radians(lat2 - lat1)
+    d_lon = math.radians(lon2 - lon1)
+    a = (
+        math.sin(d_lat / 2) ** 2
+        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(d_lon / 2) ** 2
+    )
+    return 2 * r_km * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
 class _WAQIReading:
@@ -207,6 +223,27 @@ class AirQualityService:
                 return None
 
             data = body.get("data") or {}
+            city_data = data.get("city") or {}
+            station_geo = city_data.get("geo")
+            if not isinstance(station_geo, (list, tuple)) or len(station_geo) < 2:
+                logger.debug("WAQI station missing coordinates; falling back to Open-Meteo")
+                return None
+            try:
+                station_lat = float(station_geo[0])
+                station_lon = float(station_geo[1])
+            except (TypeError, ValueError):
+                return None
+
+            distance_km = _haversine_km(lat, lon, station_lat, station_lon)
+            if distance_km > MAX_WAQI_STATION_DISTANCE_KM:
+                logger.debug(
+                    "WAQI station %r is %.1f km away (> %.0f km); falling back to Open-Meteo",
+                    city_data.get("name"),
+                    distance_km,
+                    MAX_WAQI_STATION_DISTANCE_KM,
+                )
+                return None
+
             raw_aqi = data.get("aqi")
             if raw_aqi is None or (isinstance(raw_aqi, str) and raw_aqi == "-"):
                 return None
@@ -226,7 +263,6 @@ class AirQualityService:
                 pm10 = pm25
 
             dominant = str(data.get("dominentpol") or "pm25").upper().replace("25", "2.5")
-            city_data = data.get("city") or {}
             station_name = city_data.get("name") or ""
             time_data = data.get("time") or {}
             timestamp = time_data.get("iso") or time_data.get("s") or ""

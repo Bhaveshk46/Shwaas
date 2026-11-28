@@ -27,7 +27,7 @@ export function AqiScaleToggle() {
         type="button"
         aria-pressed={scale === "us"}
         onClick={() => setScale("us")}
-        className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+        className={`min-h-[40px] sm:min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
           scale === "us"
             ? "bg-[var(--brand-navy-900)] text-white shadow-sm"
             : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -39,7 +39,7 @@ export function AqiScaleToggle() {
         type="button"
         aria-pressed={scale === "india"}
         onClick={() => setScale("india")}
-        className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+        className={`min-h-[40px] sm:min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
           scale === "india"
             ? "bg-[var(--brand-navy-900)] text-white shadow-sm"
             : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

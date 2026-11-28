@@ -170,6 +170,62 @@ def test_get_aqi_falls_back_to_open_meteo_when_waqi_fails():
         assert data["station_name"] is None
 
 
+def test_get_aqi_rejects_distant_waqi_station():
+    """When WAQI returns a station far away (e.g. demo token Delhi for Panvel), fall back to Open-Meteo."""
+    from app.core.cache import aqi_cache
+    from app.core.config import settings
+
+    aqi_cache.clear()
+
+    fake_open_meteo = {
+        "current": {"time": "2026-11-28T12:00", "pm2_5": 54.8, "pm10": 55.5, "us_aqi": 163},
+        "hourly": {
+            "time": [f"2026-11-28T{h:02d}:00" for h in range(24)],
+            "pm2_5": [54.8 for _ in range(24)],
+            "pm10": [55.5 for _ in range(24)],
+            "us_aqi": [163 for _ in range(24)],
+        },
+    }
+
+    # Simulated WAQI demo response returning Najafgarh, Delhi (~1150 km from Panvel)
+    fake_distant_waqi = {
+        "status": "ok",
+        "data": {
+            "aqi": 169,
+            "iaqi": {"pm25": {"v": 169}},
+            "dominentpol": "pm25",
+            "city": {
+                "name": "Bramprakash Ayurvedic Hospital, Najafgarh, Delhi, Delhi, India",
+                "geo": [28.61, 77.03],
+            },
+            "time": {"iso": "2026-11-28T12:00:00+05:30"},
+        },
+    }
+
+    def side_effect_get(url, **kwargs):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.raise_for_status = lambda: None
+        if "waqi.info" in str(url):
+            mock_resp.json = lambda: fake_distant_waqi
+        else:
+            mock_resp.json = lambda: fake_open_meteo
+        return mock_resp
+
+    with (
+        patch.object(settings, "WAQI_API_TOKEN", "demo"),
+        patch("httpx.AsyncClient.get", side_effect=side_effect_get),
+    ):
+        response = client.get("/api/aqi?lat=18.99&lon=73.11&city=Panvel&country=India")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["city_name"] == "Panvel"
+        assert data["current_aqi"] == 163
+        assert data["pm25"] == 54.8
+        assert data["data_source"] == "Open-Meteo Atmospheric Model"
+        assert data["station_name"] is None
+
+
 def test_geocode_city_search_endpoint():
     """Tests /api/geocode endpoint returns live Open-Meteo style predictions and caches results."""
     from app.core.cache import geocode_cache

@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { AirQualitySnapshot, US_AQICategory } from "../../types";
 import { useI18n } from "../../hooks/useI18n";
+import { useAqiScale } from "../../hooks/useAqiScale";
 
 export interface FrequentCityEntry {
   name: string;
@@ -148,6 +149,7 @@ export function AqiCard({
   permissionDenied,
 }: AqiCardProps) {
   const { t } = useI18n();
+  const { scale } = useAqiScale();
   const [searchInput, setSearchInput] = useState("");
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<GeocodedCityResult[]>([]);
@@ -273,73 +275,82 @@ export function AqiCard({
         </div>
       )}
       {/* Top Location Bar & Mobile Search Toggle */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 mb-3 md:mb-4">
-        <div className="flex items-start justify-between gap-2 w-full">
-          <div className="w-full">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2
-                id="live-aqi-heading"
-                className="text-lg sm:text-2xl font-bold tracking-tight flex items-center gap-1.5 sm:gap-2"
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 md:gap-4 mb-3 md:mb-4">
+        <div className="w-full md:w-auto flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="live-aqi-heading"
+              className="text-lg sm:text-2xl font-bold tracking-tight flex items-center gap-1.5 sm:gap-2 min-w-0"
+            >
+              <MapPin
+                className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--brand-blue-600)] dark:text-[var(--brand-sky-400)] shrink-0"
+                aria-hidden="true"
+              />
+              <span className="text-[var(--text-primary)] truncate">{aqiData.city_name}</span>
+              <span className="text-xs font-normal text-[var(--text-muted)] shrink-0">
+                ({aqiData.country})
+              </span>
+            </h2>
+
+            {/* Mobile-only compact Locate + Change City controls */}
+            <div className="md:hidden flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onLocateMe}
+                disabled={loading}
+                aria-label="Use current location"
+                className="min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg glass-subtile border border-[var(--border-color)] text-xs font-semibold whitespace-nowrap text-[var(--brand-link)] dark:text-[var(--brand-sky-300)]"
               >
-                <MapPin
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--brand-blue-600)] dark:text-[var(--brand-sky-400)] shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="text-[var(--text-primary)]">{aqiData.city_name}</span>
-                <span className="text-xs font-normal text-[var(--text-muted)]">
-                  ({aqiData.country})
-                </span>
-              </h2>
-              <AqiScaleToggle />
+                {locating ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>{locating ? "Locating..." : "Locate"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen((prev) => !prev)}
+                aria-expanded={mobileSearchOpen}
+                className="min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg glass-subtile border border-[var(--border-color)] text-xs font-semibold whitespace-nowrap text-[var(--brand-link)]"
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>City</span>
+                {mobileSearchOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
             </div>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              {t("aqi_scale_label")} • Updated{" "}
-              {new Date(aqiData.timestamp).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-              {aqiData.data_source && (
-                <span className="ml-1.5 inline-flex items-center gap-1">
-                  •
-                  <span
-                    className={`inline-block w-1.5 h-1.5 rounded-full ${aqiData.data_source.includes("WAQI") ? "bg-emerald-500" : "bg-blue-400"}`}
-                  />
-                  {aqiData.data_source.includes("WAQI") ? "Gov. Station" : "Atmospheric Model"}
-                </span>
-              )}
-            </p>
           </div>
 
-          {/* Mobile-only compact Locate + Change City controls */}
-          <div className="md:hidden flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onLocateMe}
-              disabled={loading}
-              aria-label="Use current location"
-              className="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg glass-subtile border border-[var(--border-color)] text-xs font-semibold text-[var(--brand-link)] dark:text-[var(--brand-sky-300)]"
-            >
-              {locating ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p className="text-xs text-[var(--text-muted)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span>{scale === "india" ? "India NAQI Scale (0–500)" : t("aqi_scale_label")}</span>
+              <span aria-hidden="true">•</span>
+              <span>
+                Updated{" "}
+                {new Date(aqiData.timestamp).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+              {aqiData.data_source && (
+                <>
+                  <span aria-hidden="true">•</span>
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className={`inline-block w-1.5 h-1.5 rounded-full ${aqiData.data_source.includes("WAQI") ? "bg-emerald-500" : "bg-blue-400"}`}
+                    />
+                    {aqiData.data_source.includes("WAQI") ? "Gov. Station" : "Atmospheric Model"}
+                  </span>
+                </>
               )}
-              <span>{locating ? "Locating..." : "Locate"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileSearchOpen((prev) => !prev)}
-              aria-expanded={mobileSearchOpen}
-              className="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg glass-subtile border border-[var(--border-color)] text-xs font-semibold text-[var(--brand-link)]"
-            >
-              <Search className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>City</span>
-              {mobileSearchOpen ? (
-                <ChevronUp className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
-              )}
-            </button>
+            </p>
+            <div className="self-start sm:self-auto shrink-0">
+              <AqiScaleToggle />
+            </div>
           </div>
         </div>
 
@@ -533,7 +544,7 @@ export function AqiCard({
       )}
 
       {/* Main AQI Gauge, Dust Breakdown & Best Window */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-stretch">
         {/* Numerical AQI + Visual Scale Bar */}
         <div className="flex flex-col justify-between">
           <div>
