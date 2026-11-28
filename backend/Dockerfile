@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1.7
+# Multi-stage minimal, non-root, read-only compatible FastAPI image
+FROM python:3.12.8-slim AS builder
+
+WORKDIR /build
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+COPY requirements.txt .
+# Strip dev/test/lint packages from the production runtime wheelhouse
+RUN grep -vE '^(pytest|ruff|mypy|pip-audit)' requirements.txt > requirements-prod.txt && \
+    python -m venv /opt/venv && \
+    /opt/venv/bin/pip install --upgrade pip && \
+    /opt/venv/bin/pip install -r requirements-prod.txt
+
+FROM python:3.12.8-slim AS runtime
+
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    ENVIRONMENT=production \
+    DEBUG=false
+
+# Create non-root user and writable data directory (for read-only rootfs compatibility)
+RUN groupadd --gid 10001 appgroup && \
+    useradd --uid 10001 --gid appgroup --shell /sbin/nologin --create-home appuser && \
+    mkdir -p /app/data/uploads && \
+    chown -R appuser:appgroup /app/data
+
+COPY --from=builder /opt/venv /opt/venv
+COPY --chown=appuser:appgroup app ./app
+
+USER appuser
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3)" || exit 1
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

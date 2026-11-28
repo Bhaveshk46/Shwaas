@@ -1,0 +1,11 @@
+node_modules/
+.next/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.*
+e2e/
+src/tests/
+Dockerfile
+.dockerignore

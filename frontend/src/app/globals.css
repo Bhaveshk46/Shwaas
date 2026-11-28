@@ -1,0 +1,216 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    /* Exact Brand Tokens & Shades Extracted from Shwaas Transparent Logo */
+    --brand-navy-950: #000e26;
+    --brand-navy-900: #00153c; /* Wordmark Deep Navy */
+    --brand-navy-800: #012459;
+    --brand-navy-700: #013877; /* Deep Royal / Indigo Wave */
+
+    --brand-blue-600: #0769b5; /* Main Cerulean Swoosh */
+    --brand-blue-500: #0b78c0; /* Leaf Sapphire Blue */
+    --brand-sky-400: #45b4ed; /* Cyan / Electric Breeze */
+    --brand-sky-300: #7dd3fc;
+    --brand-sky-100: #e0f2fe;
+    --brand-sky-50: #f0f9ff;
+
+    /* Sunrise Amber/Gold Gradient Shades */
+    --sun-orange-600: #fd8b02;
+    --sun-amber-500: #fea32a;
+    --sun-gold-400: #fdb74f;
+
+    /* Accessible Text & Link Tokens */
+    --brand-link: #013877; /* High contrast on frosted glass */
+
+    /* Semantic Non-Brand Tokens */
+    --semantic-green: #15803d;
+    --semantic-green-bg: #dcfce7;
+
+    /* Apple-Style Translucent Surfaces (Clean, non-white borders) */
+    --bg-canvas: #dcecfb;
+    --bg-surface: rgba(255, 255, 255, 0.5);
+    --bg-surface-subtle: rgba(255, 255, 255, 0.32);
+    --border-color: rgba(7, 105, 181, 0.14);
+    --glass-shadow: 0 16px 40px -12px rgba(0, 21, 60, 0.1);
+    --text-primary: #00153c;
+    --text-secondary: #1e293b;
+    --text-muted: #334155;
+
+    /* AQI Category Colors (US EPA Standard) with Accessible Pairings */
+    --aqi-good: #15803d;
+    --aqi-good-bg: #dcfce7;
+    --aqi-moderate: #a16207;
+    --aqi-moderate-bg: #fef9c3;
+    --aqi-sensitive: #c2410c;
+    --aqi-sensitive-bg: #ffedd5;
+    --aqi-unhealthy: #b91c1c;
+    --aqi-unhealthy-bg: #fee2e2;
+    --aqi-very-unhealthy: #6b21a8;
+    --aqi-very-unhealthy-bg: #f3e8ff;
+    --aqi-hazardous: #4c0519;
+    --aqi-hazardous-bg: #ffe4e6;
+  }
+
+  .dark {
+    --brand-link: #7dd3fc;
+
+    --bg-canvas: #030d22;
+    --bg-surface: rgba(8, 22, 50, 0.52);
+    --bg-surface-subtle: rgba(125, 211, 252, 0.06);
+    --border-color: rgba(69, 180, 237, 0.12);
+    --glass-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.55);
+    --text-primary: #f8fafc;
+    --text-secondary: #e2e8f0;
+    --text-muted: #cbd5e1;
+
+    --aqi-good-bg: #064e3b;
+    --aqi-moderate-bg: #713f12;
+    --aqi-sensitive-bg: #7c2d12;
+    --aqi-unhealthy-bg: #7f1d1d;
+    --aqi-very-unhealthy-bg: #581c87;
+    --aqi-hazardous-bg: #881337;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    /* Rich atmospheric mesh so Apple-style translucent glass visibly refracts color & light */
+    background-image:
+      radial-gradient(circle at 12% 14%, rgba(69, 180, 237, 0.52) 0%, transparent 42%),
+      radial-gradient(circle at 86% 10%, rgba(254, 163, 42, 0.34) 0%, transparent 38%),
+      radial-gradient(circle at 75% 78%, rgba(7, 105, 181, 0.36) 0%, transparent 46%),
+      radial-gradient(circle at 18% 82%, rgba(125, 211, 252, 0.42) 0%, transparent 44%);
+    background-attachment: fixed;
+    color: var(--text-primary);
+    font-family:
+      var(--font-sans),
+      -apple-system,
+      BlinkMacSystemFont,
+      system-ui,
+      sans-serif;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-display), var(--font-sans), sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  h3,
+  h4 {
+    letter-spacing: -0.01em;
+  }
+
+  .dark body,
+  body:has(.dark) {
+    background-image:
+      radial-gradient(circle at 14% 12%, rgba(7, 105, 181, 0.48) 0%, transparent 45%),
+      radial-gradient(circle at 85% 16%, rgba(253, 139, 2, 0.2) 0%, transparent 36%),
+      radial-gradient(circle at 72% 80%, rgba(69, 180, 237, 0.28) 0%, transparent 48%),
+      radial-gradient(circle at 20% 85%, rgba(1, 56, 119, 0.45) 0%, transparent 44%);
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Accessibility: Visible focus rings */
+  :focus-visible {
+    outline: 3px solid var(--brand-sky-400);
+    outline-offset: 2px;
+  }
+
+  /* Touch targets minimum 44px & subtle tactile button motion */
+  button,
+  input,
+  select,
+  textarea,
+  a.btn-touch {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  button {
+    transition-property: transform, background-color, border-color, color, opacity, box-shadow;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.975);
+  }
+
+  /* Honor prefers-reduced-motion */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Translucent Glass Card (no harsh white top rim) */
+.glass-card {
+  background: var(--bg-surface);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-panel {
+  background: var(--bg-surface);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-subtile {
+  background: var(--bg-surface-subtle);
+}
+
+/* Sleek glassmorphic internal scrollbar (hidden track & no blocky Windows buttons) */
+.glass-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.glass-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.glass-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(1, 56, 119, 0.14);
+  border-radius: 9999px;
+  transition: background-color 0.2s ease;
+}
+
+.glass-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(7, 105, 181, 0.32);
+}
+
+.dark .glass-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(125, 211, 252, 0.16);
+}
+
+.dark .glass-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(125, 211, 252, 0.34);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .glass-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(1, 56, 119, 0.16) transparent;
+  }
+
+  .dark .glass-scroll {
+    scrollbar-color: rgba(125, 211, 252, 0.18) transparent;
+  }
+}

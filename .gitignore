@@ -1,0 +1,73 @@
+# Dependencies
+**/node_modules/
+.pnp
+.pnp.js
+.venv/
+venv/
+env/
+
+# Python caches, type-checking, linting & coverage
+**/__pycache__/
+*.py[cod]
+*$py.class
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.coverage
+**/.coverage.*
+coverage.json
+coverage.xml
+htmlcov/
+
+# Frontend build, TypeScript incremental cache & testing artifacts
+**/.next/
+**/out/
+**/build/
+**/dist/
+**/coverage/
+*.tsbuildinfo
+next-env.d.ts
+**/playwright-report/
+**/test-results/
+playwright/.cache/
+.lighthouseci/
+
+# SBOM & generated CI artifacts
+*.cdx.json
+
+# Environment files & local runtime database/uploads
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.local
+**/.env.*.local
+!**/.env.example
+backend/data/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Local AI / Impeccable tooling & runtime cache (not part of app deployment)
+.impeccable/
+.impeccable.md
+.github/agents/impeccable*
+.github/hooks/impeccable.json
+.github/skills/impeccable/
+
+# Duplicate root static assets (canonical assets live in frontend/public/)
+/public/

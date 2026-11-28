@@ -1,0 +1,65 @@
+# Scheduled Synthetic Production Health Monitor
+#
+# Permissions model (least privilege):
+# - `contents: read` (no code modification).
+# - `issues: write` ONLY to open an incident issue when production health/readiness fails.
+name: Synthetic Production Monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  synthetic-health-check:
+    name: Check Production Health & Readiness
+    runs-on: ubuntu-latest
+    if: vars.PROD_BACKEND_URL != ''
+    steps:
+      - name: Probe production /api/health, /api/ready, and frontend
+        id: probe
+        env:
+          PROD_BACKEND_URL: ${{ vars.PROD_BACKEND_URL }}
+          PROD_FRONTEND_URL: ${{ vars.PROD_FRONTEND_URL }}
+        run: |
+          set +e
+          HEALTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "${PROD_BACKEND_URL}/api/health")
+          READY_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "${PROD_BACKEND_URL}/api/ready")
+          FE_CODE="200"
+          if [ -n "$PROD_FRONTEND_URL" ]; then
+            FE_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "${PROD_FRONTEND_URL}/")
+          fi
+          echo "health=$HEALTH_CODE ready=$READY_CODE frontend=$FE_CODE"
+          if [ "$HEALTH_CODE" != "200" ] || [ "$READY_CODE" != "200" ] || [ "$FE_CODE" != "200" ]; then
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+            echo "summary=Health:$HEALTH_CODE Ready:$READY_CODE Frontend:$FE_CODE" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: Open GitHub incident issue on synthetic failure
+        if: failure()
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const title = '🚨 Production Synthetic Health Check Failed';
+            const { data: openIssues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'incident',
+            });
+            if (openIssues.some(i => i.title === title)) {
+              core.info('Incident issue already open; skipping duplicate.');
+              return;
+            }
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              labels: ['incident', 'bug'],
+              body: `Synthetic monitor failed at ${new Date().toISOString()}.\n\n- **Results**: ${{ steps.probe.outputs.summary || 'Timeout / Connection error' }}\n- **Run**: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\n\nCheck Render & Vercel dashboards or execute rollback.`
+            });

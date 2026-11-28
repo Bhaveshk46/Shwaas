@@ -1,0 +1,8 @@
+# Default owners for all files
+* @bhaveshkumawat
+
+# Critical security & CI/CD paths
+/.github/ @bhaveshkumawat
+/backend/app/core/security.py @bhaveshkumawat
+/backend/Dockerfile @bhaveshkumawat
+/frontend/Dockerfile @bhaveshkumawat

@@ -1,0 +1,305 @@
+# Shwaas CI Quality Gates
+#
+# Permissions model (least privilege):
+# - Default workflow permission is `contents: read` (cannot push code, releases, or modify repo).
+# - `pr-title-lint` needs `pull-requests: read` to inspect the PR title.
+# - `coverage-summary` elevates `pull-requests: write` ONLY on pull_request events from same-repo branches
+#   to post/update the coverage comment; forked PRs safely skip commenting.
+name: Shwaas CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Path filter: skips heavy jobs on docs-only PRs while keeping all required
+  # status checks green/reportable for branch protection.
+  # ---------------------------------------------------------------------------
+  changes:
+    name: Detect Changed Paths
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+            backend:
+              - 'backend/**'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+            code:
+              - 'frontend/**'
+              - 'backend/**'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+
+  # ---------------------------------------------------------------------------
+  # Conventional Commit / PR Title Lint
+  # ---------------------------------------------------------------------------
+  pr-title-lint:
+    name: PR Title Lint
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@0723387faaf9b38adef4775cd42cfd5155ed6017 # v5.5.3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ---------------------------------------------------------------------------
+  # Frontend Quality: ESLint, Prettier, TypeScript, Vitest >=80% cov, Next build, Bundle budget
+  # ---------------------------------------------------------------------------
+  frontend-quality:
+    name: Frontend Quality & Build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup-frontend
+
+      - name: ESLint
+        working-directory: ./frontend
+        run: npm run lint
+
+      - name: Prettier format check
+        working-directory: ./frontend
+        run: npm run format:check
+
+      - name: TypeScript type-check
+        working-directory: ./frontend
+        run: npm run typecheck
+
+      - name: Vitest unit tests & coverage (>=80%)
+        working-directory: ./frontend
+        run: npm run test:coverage
+
+      - name: Next.js production build
+        working-directory: ./frontend
+        env:
+          NEXT_PUBLIC_BACKEND_URL: http://127.0.0.1:8000
+        run: npm run build
+
+      - name: Bundle size budget check
+        working-directory: ./frontend
+        run: npm run bundle:check
+
+      - name: Upload frontend coverage artifact
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/coverage-summary.json
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Backend Quality: Ruff lint/format, mypy, pytest >=80% cov (Gemini mocked), Schema check
+  # ---------------------------------------------------------------------------
+  backend-quality:
+    name: Backend Quality & Tests
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup-backend
+
+      - name: Ruff lint check
+        working-directory: ./backend
+        run: python -m ruff check .
+
+      - name: Ruff format check
+        working-directory: ./backend
+        run: python -m ruff format --check .
+
+      - name: mypy type check
+        working-directory: ./backend
+        run: python -m mypy app
+
+      - name: SQLite schema integrity check
+        working-directory: ./backend
+        env:
+          PYTHONPATH: .
+        run: |
+          python -c "
+          import tempfile, pathlib
+          from app.services.community_store import CommunityStore
+          with tempfile.TemporaryDirectory() as tmp:
+              store = CommunityStore(db_path=pathlib.Path(tmp)/'test.db', uploads_dir=pathlib.Path(tmp)/'up')
+              with store._connect() as conn:
+                  tables = {r[0] for r in conn.execute(\"SELECT name FROM sqlite_master WHERE type='table'\").fetchall()}
+                  required = {'posts', 'users', 'sessions', 'contributions', 'meta'}
+                  missing = required - tables
+                  assert not missing, f'Missing SQLite tables: {missing}'
+                  print('Schema check passed. Tables:', sorted(tables))
+          "
+
+      - name: Pytest with >=80% coverage (Gemini mocked, no real key)
+        working-directory: ./backend
+        env:
+          PYTHONPATH: .
+          GEMINI_API_KEY: ""
+          WAQI_API_TOKEN: ""
+          ENVIRONMENT: ci
+        run: |
+          python -m pytest tests -v --cov --cov-report=term-missing --cov-report=json:coverage.json
+
+      - name: Upload backend coverage artifact
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: backend-coverage
+          path: backend/coverage.json
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Post Coverage Summary on PR
+  # ---------------------------------------------------------------------------
+  coverage-summary:
+    name: PR Coverage Summary
+    needs: [changes, frontend-quality, backend-quality]
+    if: |
+      always() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.changes.outputs.code == 'true' &&
+      needs.frontend-quality.result == 'success' &&
+      needs.backend-quality.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          path: coverage-artifacts
+
+      - name: Comment coverage summary on PR
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const fs = require('fs');
+            let fePct = 'N/A';
+            let bePct = 'N/A';
+            try {
+              const fe = JSON.parse(fs.readFileSync('coverage-artifacts/frontend-coverage/coverage-summary.json', 'utf8'));
+              fePct = `${fe.total.lines.pct}%`;
+            } catch {}
+            try {
+              const be = JSON.parse(fs.readFileSync('coverage-artifacts/backend-coverage/coverage.json', 'utf8'));
+              bePct = `${be.totals.percent_covered.toFixed(1)}%`;
+            } catch {}
+            const body = `### 📊 Shwaas Coverage Report\n| Suite | Line Coverage | Gate |\n|---|---|---|\n| Frontend (Vitest) | **${fePct}** | >= 80% |\n| Backend (pytest) | **${bePct}** | >= 80% |`;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
+
+  # ---------------------------------------------------------------------------
+  # E2E (Playwright) & Accessibility (axe-core) on built app
+  # ---------------------------------------------------------------------------
+  e2e-and-a11y:
+    name: E2E & Accessibility (Playwright + axe)
+    needs: [changes, frontend-quality, backend-quality]
+    if: |
+      always() &&
+      (needs.changes.outputs.code == 'true' || github.event_name == 'push') &&
+      (needs.frontend-quality.result == 'success' || needs.frontend-quality.result == 'skipped') &&
+      (needs.backend-quality.result == 'success' || needs.backend-quality.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup-frontend
+      - uses: ./.github/actions/setup-backend
+
+      - name: Install Playwright Chromium browser
+        working-directory: ./frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Build Next.js app
+        working-directory: ./frontend
+        env:
+          NEXT_PUBLIC_BACKEND_URL: http://127.0.0.1:8000
+        run: npm run build
+
+      - name: Start backend & frontend and run Playwright + axe
+        env:
+          PYTHONPATH: backend
+          GEMINI_API_KEY: ""
+          ENVIRONMENT: ci
+        run: |
+          python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 &
+          BACKEND_PID=$!
+          npm --prefix frontend run start &
+          FRONTEND_PID=$!
+          trap "kill $BACKEND_PID $FRONTEND_PID 2>/dev/null || true" EXIT
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/api/ready && curl -sf http://127.0.0.1:3000 >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          npm --prefix frontend run test:e2e
+
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: playwright-traces
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Lighthouse CI Performance & Accessibility Budgets
+  # ---------------------------------------------------------------------------
+  lighthouse:
+    name: Lighthouse CI Budgets
+    needs: [changes, frontend-quality]
+    if: |
+      always() &&
+      (needs.changes.outputs.frontend == 'true' || github.event_name == 'push') &&
+      (needs.frontend-quality.result == 'success' || needs.frontend-quality.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup-frontend
+
+      - name: Build Next.js app
+        working-directory: ./frontend
+        env:
+          NEXT_PUBLIC_BACKEND_URL: http://127.0.0.1:8000
+        run: npm run build
+
+      - name: Start Next.js server & run Lighthouse CI
+        run: |
+          npm --prefix frontend run start &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3000 >/dev/null; then break; fi
+            sleep 1
+          done
+          npx --yes @lhci/cli@0.14.x autorun --config=frontend/lighthouserc.json

@@ -1,0 +1,64 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: shwaas-backend
+    ports:
+      - "8000:8000"
+    environment:
+      ENVIRONMENT: development
+      DEBUG: "true"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      WAQI_API_TOKEN: "${WAQI_API_TOKEN:-}"
+    volumes:
+      - shwaas_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_BACKEND_URL: "http://localhost:8000"
+    container_name: shwaas-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    security_opt:
+      - no-new-privileges:true
+
+  db-init:
+    image: python:3.12.8-slim
+    container_name: shwaas-db-init
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - shwaas_data:/app/data
+    command: >
+      python -c "
+      import sqlite3, time;
+      conn = sqlite3.connect('/app/data/community.db');
+      tables = [r[0] for r in conn.execute(\"SELECT name FROM sqlite_master WHERE type='table'\").fetchall()];
+      print('Verified SQLite tables:', tables);
+      "
+    restart: "no"
+
+volumes:
+  shwaas_data:
