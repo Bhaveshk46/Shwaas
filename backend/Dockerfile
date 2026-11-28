@@ -34,7 +34,9 @@ RUN apt-get update && \
     chown -R appuser:appgroup /app/data
 
 COPY --from=builder /opt/venv /opt/venv
-RUN find / -iname "*setuptools*" -exec rm -rf {} + 2>/dev/null || true
+# Remove runtime package-manager tooling and pip's bundled vendor SBOM (which carries phantom setuptools 70.3.0 metadata)
+RUN rm -rf /opt/venv/bin/pip* /usr/local/bin/pip* && \
+    find / -xdev \( -iname "*setuptools*" -o -iname "*ensurepip*" -o -iname "*.cdx.json" -o -path "*/site-packages/pip*" \) -exec rm -rf {} + 2>/dev/null || true
 COPY --chown=appuser:appgroup app ./app
 
 USER appuser
