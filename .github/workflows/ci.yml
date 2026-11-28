@@ -147,7 +147,7 @@ jobs:
               store = CommunityStore(db_path=pathlib.Path(tmp)/'test.db', uploads_dir=pathlib.Path(tmp)/'up')
               with store._connect() as conn:
                   tables = {r[0] for r in conn.execute(\"SELECT name FROM sqlite_master WHERE type='table'\").fetchall()}
-                  required = {'posts', 'users', 'sessions', 'contributions', 'meta'}
+                  required = {'posts', 'users', 'sessions', 'activity_logs', 'stats'}
                   missing = required - tables
                   assert not missing, f'Missing SQLite tables: {missing}'
                   print('Schema check passed. Tables:', sorted(tables))

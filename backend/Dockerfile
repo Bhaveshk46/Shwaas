@@ -11,7 +11,7 @@ COPY requirements.txt .
 # Strip dev/test/lint packages from the production runtime wheelhouse
 RUN grep -vE '^(pytest|ruff|mypy|pip-audit)' requirements.txt > requirements-prod.txt && \
     python -m venv /opt/venv && \
-    /opt/venv/bin/pip install --upgrade pip && \
+    /opt/venv/bin/pip install --upgrade pip "setuptools>=78.1.1" && \
     /opt/venv/bin/pip install -r requirements-prod.txt
 
 FROM python:3.12.8-slim AS runtime
@@ -23,8 +23,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     ENVIRONMENT=production \
     DEBUG=false
 
-# Create non-root user and writable data directory (for read-only rootfs compatibility)
-RUN groupadd --gid 10001 appgroup && \
+# Apply OS security patches, patch system setuptools, and create non-root user
+RUN apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists/* && \
+    /usr/local/bin/pip install --no-cache-dir --upgrade "setuptools>=78.1.1" && \
+    groupadd --gid 10001 appgroup && \
     useradd --uid 10001 --gid appgroup --shell /sbin/nologin --create-home appuser && \
     mkdir -p /app/data/uploads && \
     chown -R appuser:appgroup /app/data
