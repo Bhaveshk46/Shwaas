@@ -40,7 +40,7 @@ LLMs should never hallucinate health impact numbers or carbon savings. Every qua
    - Computes weekly `CO2` (`kg/week`) and smog precursor (`NOx/VOC g/week`) reductions from transit/carpool and clean-cooking swaps, outputting step-by-step symbolic formulas and citations for the **How We Calculated This** view.
 
 ### B. Dual-Scale AQI Engine: US EPA AQI + Official India CPCB NAQI
-- **Live Data Pipeline** (`backend/app/services/aqi_service.py`): Queries **WAQI (`aqicn.org`)** nearest government ground stations as primary current reading and falls back cleanly to **Open-Meteo Air Quality** atmospheric models, while fetching 24-hour hourly and 3-day forecasts with in-memory TTL caching and HTTP connection pooling (`httpx.AsyncClient`).
+- **Live Data Pipeline** (`backend/app/services/aqi_service.py`): Queries **WAQI (`aqicn.org`)** government ground stations within `75 km` (validated via Haversine distance) as primary current reading and falls back cleanly to **Open-Meteo Air Quality** atmospheric models when no nearby station is available, while fetching 24-hour hourly and 3-day forecasts with in-memory TTL caching and HTTP connection pooling (`httpx.AsyncClient`).
 - **Dual Standards**: Computes both **US EPA AQI** and **India CPCB NAQI** sub-indices (`max(PM2.5 sub-index, PM10 sub-index)`) server-side (`models/aqi.py`) and client-side (`src/lib/aqi-scale.ts`), letting users toggle live between **US AQI** and **India NAQI** across the main gauge, hourly strip, and 3-day forecast.
 
 ### C. Grounded, Delimited GenAI + Deterministic Fallback (`backend/app/services/gemini_service.py`)
@@ -78,7 +78,7 @@ LLMs should never hallucinate health impact numbers or carbon savings. Every qua
 ```
 
 ### User Flow
-1. **Air Now (`/` default tab)**: Auto-detects location (with user permission and `1.1 km` coordinate rounding) or lets families search any global/Indian city with predictive autocomplete. Displays US AQI ↔ India CPCB NAQI, PM2.5/PM10 breakdown, WHO guideline comparison, safest outdoor time window, and 8-hour / 3-day outlook.
+1. **Air Now (`/` default tab)**: Auto-detects location (supporting both precise and approximate mobile location permissions with IP fallback, visible loading states, and `1.1 km` coordinate rounding) or lets families search any global/Indian city with predictive autocomplete. Displays US AQI ↔ India CPCB NAQI, PM2.5/PM10 breakdown, WHO guideline comparison, safest outdoor time window, and 8-hour / 3-day outlook.
 2. **Your Home (`LifestyleForm`)**: Quick presets or custom toggles for household members (kids, seniors, expectant mothers, asthma/respiratory sensitivities), commute mode & distance, home type & sealing, existing purifier, cooking fuel, outdoor hours, and budget tier (`Free / DIY`, `Low Budget`, `Moderate / Premium`).
 3. **Your Plan (`RoutineTimeline` + `MethodologyView`)**: Shows time-slotted morning/midday/evening guidance, interactive indoor hacks checklist, sustainable swap cards with personal + community impact notes, vulnerable-group alerts, and an expandable **How We Calculated This** breakdown citing every formula and scientific source.
 4. **Ask Shwaas (`GroundedChat`)**: Floating assistant streamed live via **Server-Sent Events** (`POST /api/chat/stream`), grounded in the current city, AQI, and household context, with medical disclaimers on symptom/medication queries.
@@ -100,7 +100,7 @@ LLMs should never hallucinate health impact numbers or carbon savings. Every qua
 ## 5. Quality, Security & Accessibility Highlights
 
 - **Security**: CSP, `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, CORS allowlist, `X-Forwarded-For`-aware rate limiting, `<user_input>` prompt-injection defenses, magic-byte media upload verification, and `0` high/critical vulnerabilities in `npm audit` and `pip-audit`.
-- **Efficiency**: TTL caches for AQI (`15 min`), plans (`30 min`), and geocoding (`1–24 h`), persistent `httpx.AsyncClient` connection pooling, `asyncio.to_thread` non-blocking Gemini SDK calls + SSE streaming, self-hosted `@fontsource` fonts, and `next/dynamic` code splitting (`180 kB` First Load JS on `/`).
+- **Efficiency**: TTL caches for AQI (`15 min`), plans (`30 min`), and geocoding (`1–24 h`), persistent `httpx.AsyncClient` connection pooling, `asyncio.to_thread` non-blocking Gemini SDK calls + SSE streaming, self-hosted `@fontsource` fonts, and `next/dynamic` code splitting (`181 kB` First Load JS on `/`).
 - **Accessibility (WCAG 2.2 AA)**: Skip link, semantic landmarks and `role="group"` fieldsets, modal keyboard focus trap with return-focus restoration, `>=44px` touch targets, `aria-live="polite"` status updates, non-color status badges/labels, `prefers-reduced-motion`, dark mode, and `0` serious/critical `@axe-core/playwright` violations across all tabs.
 
 ---
