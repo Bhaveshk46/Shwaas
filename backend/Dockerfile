@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Multi-stage minimal, non-root, read-only compatible FastAPI image
-FROM python:3.12.8-slim AS builder
+FROM python:3.12-slim AS builder
 
 WORKDIR /build
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -14,7 +14,7 @@ RUN grep -vE '^(pytest|ruff|mypy|pip-audit)' requirements.txt > requirements-pro
     /opt/venv/bin/pip install --upgrade pip "setuptools>=78.1.1" && \
     /opt/venv/bin/pip install -r requirements-prod.txt
 
-FROM python:3.12.8-slim AS runtime
+FROM python:3.12-slim AS runtime
 
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -23,18 +23,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     ENVIRONMENT=production \
     DEBUG=false
 
-# Apply OS security patches, patch system setuptools, and create non-root user
+# Apply OS security patches, strip unused setuptools/ensurepip, and create non-root user
 RUN apt-get update && \
     apt-get upgrade -y --no-install-recommends && \
     rm -rf /var/lib/apt/lists/* && \
-    rm -rf /usr/local/lib/python3.12/ensurepip && \
-    /usr/local/bin/pip install --no-cache-dir --upgrade "setuptools>=78.1.1" && \
+    rm -rf /usr/local/lib/python3.12/ensurepip /usr/local/lib/python3.12/site-packages/setuptools* && \
     groupadd --gid 10001 appgroup && \
     useradd --uid 10001 --gid appgroup --shell /sbin/nologin --create-home appuser && \
     mkdir -p /app/data/uploads && \
     chown -R appuser:appgroup /app/data
 
 COPY --from=builder /opt/venv /opt/venv
+RUN rm -rf /opt/venv/lib/python3.12/site-packages/setuptools*
 COPY --chown=appuser:appgroup app ./app
 
 USER appuser

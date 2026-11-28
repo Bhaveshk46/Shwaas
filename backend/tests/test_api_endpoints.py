@@ -70,7 +70,12 @@ def test_get_aqi_waqi_primary_open_meteo_forecast():
             mock_resp.json = lambda: fake_open_meteo
         return mock_resp
 
-    with patch("httpx.AsyncClient.get", side_effect=side_effect_get):
+    from app.core.config import settings
+
+    with (
+        patch.object(settings, "WAQI_API_TOKEN", "ci-mock-waqi-token"),
+        patch("httpx.AsyncClient.get", side_effect=side_effect_get),
+    ):
         response = client.get("/api/aqi?lat=28.61&lon=77.23&city=Delhi&country=India")
         assert response.status_code == 200
         data = response.json()
@@ -149,7 +154,12 @@ def test_get_aqi_falls_back_to_open_meteo_when_waqi_fails():
         mock_resp.json = lambda: fake_open_meteo
         return mock_resp
 
-    with patch("httpx.AsyncClient.get", side_effect=side_effect_get):
+    from app.core.config import settings
+
+    with (
+        patch.object(settings, "WAQI_API_TOKEN", "ci-mock-waqi-token"),
+        patch("httpx.AsyncClient.get", side_effect=side_effect_get),
+    ):
         response = client.get("/api/aqi?lat=28.61&lon=77.23&city=Delhi&country=India")
         assert response.status_code == 200
         data = response.json()
