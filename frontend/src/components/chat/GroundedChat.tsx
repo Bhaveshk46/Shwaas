@@ -111,10 +111,10 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.96 }}
             transition={{ duration: 0.22, ease: CALM_EASE }}
-            className="fixed bottom-36 right-3 sm:right-6 md:bottom-24 z-50 w-[calc(100vw-1.5rem)] sm:w-[390px] max-h-[65vh] md:max-h-[72vh] glass-card rounded-2xl flex flex-col overflow-hidden"
+            className="fixed bottom-36 right-3 sm:right-6 md:bottom-24 z-50 w-[calc(100vw-1.5rem)] sm:w-[390px] max-h-[65vh] md:max-h-[72vh] bg-white/92 dark:bg-[#07152e]/95 backdrop-blur-2xl border border-[var(--border-color)] shadow-2xl rounded-2xl flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="px-4 py-3.5 border-b border-[var(--border-color)] flex items-center justify-between gap-2">
+            <div className="px-4 py-3.5 border-b border-[var(--border-color)] bg-white/70 dark:bg-white/5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-full bg-[var(--brand-blue-600)] flex items-center justify-center shrink-0 shadow-xs">
                   <ShwaasIcon className="w-6 h-6" />
@@ -148,7 +148,7 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
                   key={idx}
                   type="button"
                   onClick={() => handleSend(q)}
-                  className="min-h-[44px] text-xs px-2.5 py-1 rounded-full border border-[var(--border-color)] glass-subtile text-[var(--text-secondary)] hover:bg-white/60 dark:hover:bg-white/15 hover:text-[var(--text-primary)] focus:outline-none transition-colors"
+                  className="min-h-[44px] text-xs px-2.5 py-1 rounded-full border border-[var(--border-color)] bg-sky-50/95 dark:bg-white/10 text-[var(--text-secondary)] hover:bg-sky-100 dark:hover:bg-white/20 hover:text-[var(--text-primary)] focus:outline-none transition-colors"
                 >
                   {q}
                 </button>
@@ -174,7 +174,7 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
                       className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${
                         m.role === "user"
                           ? "bg-[var(--brand-blue-600)] text-white"
-                          : "glass-subtile text-[var(--text-primary)]"
+                          : "bg-slate-100/95 dark:bg-white/10 border border-slate-200/80 dark:border-white/10 text-[var(--text-primary)]"
                       }`}
                     >
                       <p>{m.content}</p>
@@ -211,7 +211,7 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
                 e.preventDefault();
                 handleSend();
               }}
-              className="p-3 border-t border-[var(--border-color)] flex gap-2"
+              className="p-3 border-t border-[var(--border-color)] bg-white/80 dark:bg-white/5 flex gap-2"
             >
               <input
                 type="text"
@@ -219,7 +219,7 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={t("chat_placeholder")}
-                className="flex-1 px-3 py-2 rounded-xl text-sm border border-[var(--border-color)] glass-subtile text-[var(--text-primary)] placeholder:text-[#475569] dark:placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[var(--brand-sky-400)]"
+                className="flex-1 px-3 py-2 rounded-xl text-sm border border-[var(--border-color)] bg-white dark:bg-[#0b1f42] text-[var(--text-primary)] placeholder:text-[#475569] dark:placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[var(--brand-sky-400)]"
                 aria-label="Ask follow-up question to the air assistant"
               />
               <button
