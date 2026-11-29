@@ -400,23 +400,38 @@ export default function HomePage() {
                       aria-live="polite"
                       aria-busy="true"
                       aria-label="Loading live air quality snapshot"
-                      className="glass-card rounded-2xl p-6 space-y-5"
+                      className="space-y-4 md:space-y-6"
                     >
-                      <div className="flex items-center gap-3 text-sm font-semibold text-[var(--brand-link)] dark:text-[var(--brand-sky-300)]">
-                        <Loader2 className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
-                        <span>
-                          {geoLoading
-                            ? "Detecting your approximate location..."
-                            : "Loading live air quality & forecast..."}
-                        </span>
-                      </div>
-                      <div className="animate-pulse space-y-4">
-                        <div className="h-6 w-48 rounded bg-[var(--border-color)]" />
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                          <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
-                          <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
-                          <div className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                      <div className="glass-card rounded-2xl p-4 sm:p-6 space-y-5 min-h-[380px] sm:min-h-[410px]">
+                        <div className="flex items-center gap-3 text-sm font-semibold text-[var(--brand-link)] dark:text-[var(--brand-sky-300)]">
+                          <Loader2 className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
+                          <span>
+                            {geoLoading
+                              ? "Detecting your approximate location..."
+                              : "Loading live air quality & forecast..."}
+                          </span>
                         </div>
+                        <div className="animate-pulse space-y-5">
+                          <div className="h-7 w-56 rounded bg-[var(--border-color)]" />
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                            <div className="h-36 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                            <div className="h-36 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                            <div className="h-36 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                          </div>
+                          <div className="h-14 rounded-xl bg-[var(--bg-surface-subtle)]" />
+                        </div>
+                      </div>
+                      <div className="hidden md:block glass-panel rounded-2xl p-6 min-h-[320px] animate-pulse">
+                        <div className="h-5 w-40 rounded bg-[var(--border-color)] mb-4" />
+                        <div className="grid grid-cols-8 gap-2.5 mb-6">
+                          {Array.from({ length: 8 }).map((_, idx) => (
+                            <div
+                              key={idx}
+                              className="h-24 rounded-xl bg-[var(--bg-surface-subtle)]"
+                            />
+                          ))}
+                        </div>
+                        <div className="h-20 rounded-xl bg-[var(--bg-surface-subtle)]" />
                       </div>
                     </div>
                   )}
