@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "@fontsource/dm-sans/400.css";
 import "@fontsource/dm-sans/500.css";
 import "@fontsource/dm-sans/700.css";
@@ -19,9 +20,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Read per-request CSP nonce header so Next.js attaches the nonce to SSR hydration scripts
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning data-csp-nonce={nonce ? "active" : undefined}>
       <body className="antialiased min-h-screen flex flex-col transition-colors selection:bg-[var(--brand-sky-400)] selection:text-white">
         <SkipLink />
         <I18nProvider>
