@@ -517,7 +517,6 @@ Return a JSON object with:
                             system_instruction=CHAT_SYSTEM_PROMPT,
                             temperature=0.3,
                             max_output_tokens=450,
-                            thinking_config=types.ThinkingConfig(thinking_budget=0),
                         ),
                     )
 
@@ -573,7 +572,6 @@ Return a JSON object with:
                                 system_instruction=CHAT_SYSTEM_PROMPT,
                                 temperature=0.3,
                                 max_output_tokens=450,
-                                thinking_config=types.ThinkingConfig(thinking_budget=0),
                             ),
                         )
                     )
