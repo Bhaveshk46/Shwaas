@@ -7,9 +7,11 @@ import { Send, Loader2, X } from "lucide-react";
 import { ShwaasIcon } from "../common/ShwaasIcon";
 import { streamChatMessage } from "../../lib/api-client";
 import { useI18n } from "../../hooks/useI18n";
+import { useAqiScale } from "../../hooks/useAqiScale";
 
 interface GroundedChatProps {
   currentAqi: number;
+  indiaNaqi?: number;
   cityName: string;
   householdSummary: string;
 }
@@ -20,13 +22,21 @@ interface Message {
   isDisclaimer?: boolean;
 }
 
-export function GroundedChat({ currentAqi, cityName, householdSummary }: GroundedChatProps) {
+export function GroundedChat({
+  currentAqi,
+  indiaNaqi,
+  cityName,
+  householdSummary,
+}: GroundedChatProps) {
   const { lang, t } = useI18n();
+  const { scale } = useAqiScale();
+  const displayScaleLabel =
+    scale === "india" && indiaNaqi !== undefined ? `India NAQI ${indiaNaqi}` : `AQI ${currentAqi}`;
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
-      content: `Hi! I'm your Shwaas guide for ${cityName} (AQI ${currentAqi}). Ask me about kids playing outside, masks, or keeping home air clean.`,
+      content: `Hi! I'm your Shwaas guide for ${cityName} (${displayScaleLabel}). Ask me about kids playing outside, masks, or keeping home air clean.`,
     },
   ]);
   const [input, setInput] = useState("");
@@ -35,7 +45,7 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
   const logRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const updatedGreeting = `Hi! I'm your Shwaas guide for ${cityName} (AQI ${currentAqi}). Ask me about kids playing outside, masks, or keeping home air clean.`;
+    const updatedGreeting = `Hi! I'm your Shwaas guide for ${cityName} (${displayScaleLabel}). Ask me about kids playing outside, masks, or keeping home air clean.`;
     setMessages((prev) => {
       if (prev.length === 0) return [{ role: "assistant", content: updatedGreeting }];
       if (
@@ -47,27 +57,7 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
       }
       return prev;
     });
-  }, [cityName, currentAqi]);
-
-  useEffect(() => {
-    if (!isOpen || !logRef.current) return;
-    logRef.current.scrollTop = logRef.current.scrollHeight;
-  }, [messages, loading, isOpen]);
-
-  useEffect(() => {
-    const updatedGreeting = `Hi! I'm your Shwaas guide for ${cityName} (AQI ${currentAqi}). Ask me about kids playing outside, masks, or keeping home air clean.`;
-    setMessages((prev) => {
-      if (prev.length === 0) return [{ role: "assistant", content: updatedGreeting }];
-      if (
-        prev[0].role === "assistant" &&
-        prev[0].content.startsWith("Hi! I'm your Shwaas guide for ")
-      ) {
-        if (prev[0].content === updatedGreeting) return prev;
-        return [{ ...prev[0], content: updatedGreeting }, ...prev.slice(1)];
-      }
-      return prev;
-    });
-  }, [cityName, currentAqi]);
+  }, [cityName, displayScaleLabel]);
 
   useEffect(() => {
     if (!isOpen || !logRef.current) return;
@@ -101,12 +91,23 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
 
     try {
       let streamingMsgAdded = false;
+      const contextSummary =
+        indiaNaqi !== undefined
+          ? [
+              householdSummary,
+              `Active scale: ${scale === "india" ? "India NAQI (CPCB)" : "US EPA AQI"}`,
+              `India NAQI: ${indiaNaqi}`,
+            ]
+              .filter(Boolean)
+              .join(" | ")
+              .slice(0, 240)
+          : householdSummary;
       const response = await streamChatMessage(
         text,
         currentAqi,
         cityName,
         lang,
-        householdSummary,
+        contextSummary,
         (partialText) => {
           streamingMsgAdded = true;
           setMessages((prev) => {
@@ -168,7 +169,7 @@ export function GroundedChat({ currentAqi, cityName, householdSummary }: Grounde
                     {t("chat_heading")}
                   </h3>
                   <span className="text-[11px] text-[var(--text-muted)] block">
-                    {cityName} • AQI {currentAqi}
+                    {cityName} • {displayScaleLabel}
                   </span>
                 </div>
               </div>

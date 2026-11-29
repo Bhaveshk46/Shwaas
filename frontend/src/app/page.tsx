@@ -570,6 +570,7 @@ export default function HomePage() {
           {activeTab !== "community" && (
             <GroundedChat
               currentAqi={aqiData ? aqiData.current_aqi : 150}
+              indiaNaqi={aqiData?.india_naqi}
               cityName={cityName}
               householdSummary={profile.household_members.join(", ")}
             />
