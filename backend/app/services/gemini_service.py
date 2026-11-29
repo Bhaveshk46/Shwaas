@@ -73,7 +73,7 @@ class GeminiService:
             try:
                 self._client = genai.Client(
                     api_key=settings.GEMINI_API_KEY,
-                    http_options=types.HttpOptions(api_version="v1beta"),
+                    http_options=types.HttpOptions(api_version="v1beta", timeout=10000),
                 )
             except Exception as exc:
                 logger.warning("Gemini client init failed (%s): %s", type(exc).__name__, exc)
@@ -84,7 +84,7 @@ class GeminiService:
             try:
                 self._client = genai.Client(
                     api_key=settings.GEMINI_API_KEY,
-                    http_options=types.HttpOptions(api_version="v1beta"),
+                    http_options=types.HttpOptions(api_version="v1beta", timeout=10000),
                 )
             except Exception as exc:
                 logger.warning("Gemini client lazy init failed (%s): %s", type(exc).__name__, exc)
@@ -589,11 +589,31 @@ Return a JSON object with:
         else:
             logger.warning("Gemini stream unavailable for %s; using fallback.", req.city_name)
 
-        fallback = await self.answer_grounded_chat(req)
-        yield f"data: {json.dumps({'chunk': fallback.reply, 'done': True, 'model_used': fallback.model_used, 'safety_disclaimer_triggered': fallback.safety_disclaimer_triggered})}\n\n"
+        # Do not make a second blocking Gemini call if streaming already failed; use instant rules fallback
+        disclaimer_needed = any(
+            w in req.message.lower()
+            for w in [
+                "medicine",
+                "dose",
+                "inhaler",
+                "doctor",
+                "chest pain",
+                "emergency",
+                "hospital",
+            ]
+        )
+        reply = self._generate_rule_based_chat_reply(
+            req.message.strip(), req.current_aqi, req.language
+        )
+        yield f"data: {json.dumps({'chunk': reply, 'done': True, 'model_used': 'grounded-rules-engine', 'safety_disclaimer_triggered': disclaimer_needed})}\n\n"
 
     def _generate_rule_based_chat_reply(self, query: str, aqi: int, language: str) -> str:
-        q = query.lower()
+        q = query.lower().strip()
+        if q in {"hi", "hello", "hey", "hii", "namaste"}:
+            return (
+                f"Hi! Right now local AQI is {aqi}. Ask me about kids' outdoor play, masks, "
+                "ventilation timing, or low-cost indoor air tips."
+            )
         if language == "hi":
             if "बच्च" in q or "child" in q or "खेल" in q or "play" in q:
                 if aqi > 150:

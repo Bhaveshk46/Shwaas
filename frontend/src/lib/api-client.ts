@@ -126,17 +126,32 @@ export async function streamChatMessage(
   householdSummary: string | undefined,
   onChunk: (partialReply: string) => void
 ): Promise<GroundedChatResponse> {
-  const res = await fetch(`${getBackendUrl()}/api/chat/stream`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message,
-      current_aqi: currentAqi,
-      city_name: cityName,
-      household_summary: householdSummary,
-      language,
-    }),
-  });
+  const controller = new AbortController();
+  const timeoutId =
+    typeof window !== "undefined" ? window.setTimeout(() => controller.abort(), 18000) : null;
+
+  let res: Response;
+  try {
+    res = await fetch(`${getBackendUrl()}/api/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        message,
+        current_aqi: currentAqi,
+        city_name: cityName,
+        household_summary: householdSummary,
+        language,
+      }),
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error("Assistant took too long to respond. Please try again.");
+    }
+    throw err;
+  } finally {
+    if (timeoutId !== null) window.clearTimeout(timeoutId);
+  }
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
