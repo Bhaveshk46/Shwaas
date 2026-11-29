@@ -73,7 +73,11 @@ class GeminiService:
             try:
                 self._client = genai.Client(
                     api_key=settings.GEMINI_API_KEY,
-                    http_options=types.HttpOptions(api_version="v1beta", timeout=10000),
+                    http_options=types.HttpOptions(
+                        api_version="v1beta",
+                        timeout=15000,
+                        retry_options=types.HttpRetryOptions(attempts=1),
+                    ),
                 )
             except Exception as exc:
                 logger.warning("Gemini client init failed (%s): %s", type(exc).__name__, exc)
@@ -84,7 +88,11 @@ class GeminiService:
             try:
                 self._client = genai.Client(
                     api_key=settings.GEMINI_API_KEY,
-                    http_options=types.HttpOptions(api_version="v1beta", timeout=10000),
+                    http_options=types.HttpOptions(
+                        api_version="v1beta",
+                        timeout=15000,
+                        retry_options=types.HttpRetryOptions(attempts=1),
+                    ),
                 )
             except Exception as exc:
                 logger.warning("Gemini client lazy init failed (%s): %s", type(exc).__name__, exc)
@@ -508,7 +516,8 @@ Return a JSON object with:
                         config=types.GenerateContentConfig(
                             system_instruction=CHAT_SYSTEM_PROMPT,
                             temperature=0.3,
-                            max_output_tokens=600,
+                            max_output_tokens=450,
+                            thinking_config=types.ThinkingConfig(thinking_budget=0),
                         ),
                     )
 
@@ -563,7 +572,8 @@ Return a JSON object with:
                             config=types.GenerateContentConfig(
                                 system_instruction=CHAT_SYSTEM_PROMPT,
                                 temperature=0.3,
-                                max_output_tokens=600,
+                                max_output_tokens=450,
+                                thinking_config=types.ThinkingConfig(thinking_budget=0),
                             ),
                         )
                     )
